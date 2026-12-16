@@ -15,10 +15,10 @@ migrations_dir = "migrations"
 
 [vars]
 # Cloudflare Access — ค่าจาก Zero Trust (ดู README ขั้นที่ 4)
-ACCESS_TEAM_DOMAIN = "ใส่-ชื่อทีม.cloudflareaccess.com"
-ACCESS_AUD = "ใส่-Application-Audience-(AUD)-Tag"
+ACCESS_TEAM_DOMAIN = "tlgib.co.th"
+ACCESS_AUD = "4714c1358e65fe4b408ad6d432a5f878f08194bdb4752441fd56faefa9b2b6f2"
 # ล็อกชั้นที่ 2: รับเฉพาะอีเมลโดเมนนี้ (เว้นว่าง "" ถ้าต้องให้อีเมลภายนอกที่อนุญาตใน Access เข้าได้)
-ALLOWED_EMAIL_DOMAIN = "tlg.co.th"
+ALLOWED_EMAIL_DOMAIN = "tlgib.co.th"
 # จำนวนครั้งอ่านรูปสูงสุดต่อวันทั้งทีม (กันค่าใช้จ่ายบานถ้าลิงก์+PIN หลุด)
 DAILY_IMAGE_LIMIT = "600"
 MODEL_QUICK = "claude-haiku-5-5"
