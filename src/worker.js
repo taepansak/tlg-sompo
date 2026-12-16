@@ -15,14 +15,16 @@ const json = (o, status = 200, headers = {}) => new Response(JSON.stringify(o), 
 let CERTS = null, CERTS_AT = 0;
 async function accessKeys(env) {
   if (CERTS && Date.now() - CERTS_AT < 36e5) return CERTS;
-  const url = env.ACCESS_CERTS_URL || `https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`;
-  const j = await (await fetch(url)).json();
+  const url = env.ACCESS_CERTS_URL || `https://${teamDomain(env)}/cdn-cgi/access/certs`;
+  let j; try { const r = await fetch(url); j = await r.json(); } catch (e) { throw new Error(`CERTS: ดึงกุญแจจาก ${url} ไม่ได้ — ตรวจ ACCESS_TEAM_DOMAIN ใน wrangler.toml (ต้องเป็น ชื่อทีม.cloudflareaccess.com)`); }
+  if (!Array.isArray(j.keys) || !j.keys.length) throw new Error(`CERTS: ${url} ไม่มีกุญแจ — ตรวจ ACCESS_TEAM_DOMAIN`);
   CERTS = await Promise.all((j.keys || []).map(async k => ({ kid: k.kid, key: await crypto.subtle.importKey('jwk', k, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']) })));
   CERTS_AT = Date.now();
   return CERTS;
 }
+const teamDomain = env => String(env.ACCESS_TEAM_DOMAIN || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');   // tolerate "https://x.cloudflareaccess.com/"
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
-async function readSession(req, env) {
+async function readSession(req, env, why = {}) {
   if (env.DEV_USER && /^(localhost|127\.0\.0\.1)$/.test(new URL(req.url).hostname)) return { email: env.DEV_USER, name: env.DEV_USER }; // local testing only
   const jwt = req.headers.get('cf-access-jwt-assertion') || ((req.headers.get('cookie') || '').match(/(?:^|;\s*)CF_Authorization=([^;]+)/) || [])[1];
   if (!jwt) return null;
@@ -31,28 +33,45 @@ async function readSession(req, env) {
   if (head.alg !== 'RS256') return null;
   const keys = await accessKeys(env); let k = keys.find(x => x.kid === head.kid);
   if (!k) { CERTS = null; k = (await accessKeys(env)).find(x => x.kid === head.kid); }      // keys rotate
-  if (!k || !await crypto.subtle.verify('RSASSA-PKCS1-v1_5', k.key, unb64u(sig), enc.encode(h + '.' + p))) return null;
+  let ok = false; try { ok = !!k && await crypto.subtle.verify('RSASSA-PKCS1-v1_5', k.key, unb64u(sig), enc.encode(h + '.' + p)); } catch { ok = false; }
+  if (!ok) return null;
   const aud = [].concat(body.aud || []);
-  if (!aud.includes(env.ACCESS_AUD)) return null;
+  if (!aud.includes(String(env.ACCESS_AUD).trim())) { why.aud = aud.join(', '); return null; }   // signature already verified: safe to show the token's AUD for setup
   if (!body.exp || body.exp * 1000 < Date.now()) return null;
-  if (env.ACCESS_TEAM_DOMAIN && body.iss && body.iss !== `https://${env.ACCESS_TEAM_DOMAIN}`) return null;
+  if (env.ACCESS_TEAM_DOMAIN && body.iss && body.iss !== `https://${teamDomain(env)}`) return null;
   const email = String(body.email || '').toLowerCase();
   if (!email) return null;
   const allow = String(env.ALLOWED_EMAIL_DOMAIN || '').toLowerCase().replace(/^@/, '');
-  if (allow && !email.endsWith('@' + allow)) return null;                         // second lock, in case the Access policy is loosened by mistake
+  if (allow && !email.endsWith('@' + allow)) { why.email = email; return null; }                         // second lock, in case the Access policy is loosened by mistake
   return { email, name: email };
 }
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10); // Bangkok day
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
+    try { return await handle(req, env); }
+    catch (e) {   // never show Cloudflare's bare 1101 page: say what broke so setup can be fixed
+      const msg = String(e && (e.stack || e.message) || e);
+      console.error('worker error', msg);
+      return new Response(`เกิดข้อผิดพลาดในระบบ (worker v3)\n\n${msg}`, { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+    }
+  }
+};
+async function handle(req, env) {
+  {
     const url = new URL(req.url), path = url.pathname;
     if (!(env.DEV_USER && /^(localhost|127\.0\.0\.1)$/.test(url.hostname)) && (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD)) return new Response('ยังไม่ได้ตั้งค่า ACCESS_TEAM_DOMAIN / ACCESS_AUD ใน wrangler.toml (ดูคู่มือติดตั้ง)', { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8' } });
     if (path === '/api/logout') return Response.redirect(new URL('/cdn-cgi/access/logout', url).toString(), 302);
     if (PUBLIC.has(path)) return env.ASSETS.fetch(req);
 
-    const s = await readSession(req, env);
-    if (!s) return path.startsWith('/api/') ? json({ error: 'login' }, 401) : new Response(DENIED_HTML, { status: 403, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    let s;
+    const why = {};
+    try { s = await readSession(req, env, why); }
+    catch (e) { const msg = String(e && e.message || e); return path.startsWith('/api/') ? json({ error: msg }, 500) : new Response(`ระบบตั้งค่ายังไม่ครบ (worker v3)\n\n${msg}`, { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } }); }
+    const hint = why.aud ? `<p style="background:#fff;color:#0b1f4b;border-radius:10px;padding:14px;text-align:left;max-width:640px;margin:18px auto;font-size:14px;word-break:break-all"><b>สำหรับผู้ดูแลระบบ:</b> ACCESS_AUD ใน wrangler.toml ไม่ตรงกับแอปใน Cloudflare Access<br>ให้ใส่ค่านี้:<br><code style="font-size:15px">ACCESS_AUD = "${esc(why.aud)}"</code></p>`
+      : why.email ? `<p style="max-width:640px;margin:18px auto;font-size:14px">อีเมล ${esc(why.email)} ไม่ตรงกับ ALLOWED_EMAIL_DOMAIN ใน wrangler.toml</p>` : '';
+    if (!s) return path.startsWith('/api/') ? json({ error: 'login', ...why }, 401) : new Response(DENIED_HTML.replace('<!--HINT-->', hint), { status: 403, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 
     if (path.startsWith('/api/')) {
       try { return await api(req, env, url, s); }
@@ -60,7 +79,7 @@ export default {
     }
     return env.ASSETS.fetch(req);
   }
-};
+}
 
 async function api(req, env, url, s) {
   const path = url.pathname, m = req.method;
@@ -132,4 +151,4 @@ async function api(req, env, url, s) {
 
 const DENIED_HTML = `<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TLG · ซมโปะ</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1f4b;color:#fff;font:16px/1.6 system-ui,sans-serif;text-align:center;padding:24px}a{color:#ffb4c6}</style></head>
-<body><div><h1 style="font-size:24px">เข้าใช้งานไม่ได้</h1><p>หน้านี้ต้องเข้าผ่านการยืนยันอีเมลของ Cloudflare Access<br>ถ้าเพิ่งยืนยันแล้วยังเห็นหน้านี้ แปลว่าอีเมลนี้ยังไม่ได้รับสิทธิ์ — ติดต่อผู้ดูแลระบบ</p><p><a href="/cdn-cgi/access/logout">ออกจากระบบแล้วลองด้วยอีเมลอื่น</a></p></div></body></html>`;
+<body><div><h1 style="font-size:24px">เข้าใช้งานไม่ได้</h1><p>หน้านี้ต้องเข้าผ่านการยืนยันอีเมลของ Cloudflare Access<br>ถ้าเพิ่งยืนยันแล้วยังเห็นหน้านี้ แปลว่าอีเมลนี้ยังไม่ได้รับสิทธิ์ — ติดต่อผู้ดูแลระบบ</p><p><a href="/cdn-cgi/access/logout">ออกจากระบบแล้วลองด้วยอีเมลอื่น</a></p></div><!--HINT--></body></html>`;
