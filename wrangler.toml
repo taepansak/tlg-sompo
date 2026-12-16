@@ -16,7 +16,7 @@ migrations_dir = "migrations"
 [vars]
 # Cloudflare Access — ค่าจาก Zero Trust (ดู README ขั้นที่ 4)
 ACCESS_TEAM_DOMAIN = "plain-sun-0e2e.cloudflareaccess.com"
-ACCESS_AUD = "4714c1358e65fe4b408ad6d432a5f878f08194bdb4752441fd56faefa9b2b6f2"
+ACCESS_AUD = "950fbaf51cd008cd197ea40f570e79715707efc1da00e9bc8f42e6c6748a205f"
 # ล็อกชั้นที่ 2: รับเฉพาะอีเมลโดเมนนี้ (เว้นว่าง "" ถ้าต้องให้อีเมลภายนอกที่อนุญาตใน Access เข้าได้)
 ALLOWED_EMAIL_DOMAIN = "tlgib.co.th"
 # จำนวนครั้งอ่านรูปสูงสุดต่อวันทั้งทีม (กันค่าใช้จ่ายบานถ้าลิงก์+PIN หลุด)
