@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แปลงไฟล์ → ซมโปะ</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png"><meta name="theme-color" content="#0b1f4b">
+<script src="/shim.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a back-office tool for a broker's ops team — calm, exact, zero decoration
+   IDEA: an insurer's submission form being checked line by line before it is sent
+   PICTURE: the drop slot and the checked grid themselves; red/amber marks like a reviewer's pen
+   COLOUR and TYPE: oxford blue band, white sheets, magenta for the one action; IBM Plex Sans Thai
+   LAYOUT: band with the drop slot + live counts, then sheets, the grid, insured list, settings */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#070f26);--panel:light-dark(#fff,#0e1a3a);--ink:light-dark(#0f1a33,#e8ecf6);--mute:light-dark(#5a6680,#9aa6c2);--line:light-dark(#dfe4ef,#22305a);--band:#0b1f4b;--acc:#e0115f;--err:light-dark(#fde2e6,#4a1022);--errk:light-dark(#b0102f,#ff8aa3);--warn:light-dark(#fff2cc,#3d3210);--warnk:light-dark(#8a6100,#f2c94c);--ok:light-dark(#0b7a4b,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--band);color:#fff}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.1;margin:0 0 6px;font-weight:700;text-wrap:balance}
+h2{font-size:22px;margin:0 0 4px;font-weight:700}
+.sub{color:#c6d0ea;margin:0 0 22px;max-width:70ch}
+.drop{border:2px dashed #6f86c4;border-radius:14px;padding:28px 20px;text-align:center;background:rgba(255,255,255,.05);cursor:pointer;transition:background .15s,border-color .15s}
+.drop.hov{background:rgba(255,255,255,.14);border-color:#fff}
+.tabs{background:#071637;position:sticky;top:0;z-index:20;padding:0 max(5vw,16px)}.tabrow{display:flex;gap:4px;overflow-x:auto}
+.tabs button{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;color:#c6d0ea;font-weight:600;white-space:nowrap;min-height:48px;padding:8px 16px}
+.tabs button.on{color:#fff;border-bottom-color:var(--acc)}.tabs button:hover{color:#fff}
+.tc{font-size:12px;font-weight:500;background:rgba(255,255,255,.12);border-radius:99px;padding:1px 8px;margin-left:4px}.tc:empty{display:none}.tc.new{background:var(--acc);color:#fff}
+.tabhide{display:none!important}
+#secMaster,#secCoops{padding-top:32px}
+#newIns a{color:#fff}
+.drops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.drop{display:flex;flex-direction:column;align-items:center;gap:2px}.dico{width:44px;height:44px;margin-bottom:6px}
+.drop em{font-style:normal;font-size:12px;letter-spacing:.02em;color:#c6d0ea;border:1px solid #6f86c4;border-radius:99px;padding:0 10px}
+.drop.img{border-color:#e9a36b}.drop.img em{border-color:#e9a36b}.drop .off{display:none;color:#ffb4c6}
+.drop.disabled{opacity:.55;cursor:not-allowed}.drop.disabled .off{display:block}
+.pend{border:2px solid var(--acc)}.pend h3{margin:0 0 4px;font-size:17px}.pend .est{font-size:22px;font-weight:700;color:var(--acc)}.ptools{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.irow button.rm{min-height:32px;padding:2px 10px;font-size:13px}
+.ilist{display:grid;gap:4px}.irow{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.irow:last-child{border-bottom:0}.irow img{width:56px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:var(--bg)}
+.cost{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px}
+.cost div i{font-style:normal;font-size:13px;color:var(--mute);display:block}.cost div b{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cost p{grid-column:1/-1;margin:0;font-size:13px;color:var(--mute)}.cost input{width:84px;min-height:32px;padding:2px 6px;font-size:14px;display:inline-block}
+.drop b{font-size:20px;display:block}.drop span{color:#c6d0ea;font-size:14px}
+.tpl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;color:#c6d0ea;font-size:14px}
+.tpl button{background:transparent;color:#fff;border-color:#6f86c4;min-height:40px}
+.tpl button:hover{background:rgba(255,255,255,.1)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:18px}
+.stat{background:rgba(255,255,255,.08);border-radius:10px;padding:10px 14px}
+.stat i{font-style:normal;font-size:13px;color:#c6d0ea;display:block}.stat b{font-size:28px;font-variant-numeric:tabular-nums}
+.stat.bad b{color:#ff8aa3}.stat.go{background:var(--acc);display:flex;flex-direction:column;justify-content:center}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,[contenteditable]:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.pri:disabled{opacity:.45;cursor:not-allowed}
+.stat.go button{background:#fff;color:var(--acc);border:0;font-weight:700;width:100%}
+input,select{font:inherit;font-size:16px;min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);width:100%}
+section.band{padding-top:28px;padding-bottom:8px}
+.muted{color:var(--mute);font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0}
+.sheet{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.sheet label{display:flex;gap:8px;align-items:center;font-weight:600}
+.sheet input[type=checkbox]{width:20px;height:20px;min-height:0}
+.tag{font-size:13px;padding:2px 8px;border-radius:99px;background:var(--bg);color:var(--mute);white-space:nowrap}
+.tag.e{background:var(--err);color:var(--errk)}.tag.w{background:var(--warn);color:var(--warnk)}.tag.o{color:var(--ok)}
+details summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px 0}
+.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 14px;margin-top:6px}
+.map div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:6px;align-items:center;font-size:14px}
+.map select{min-height:34px;font-size:14px;padding:3px 6px}
+.map .lr select{border-color:var(--ok)}.map .fz select{border-color:var(--warnk)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.chip{min-height:36px;padding:4px 12px;font-size:14px;border-radius:99px}.chip.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;max-height:70vh}
+table{border-collapse:collapse;font-size:13px;white-space:nowrap}
+th,td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+thead th{position:sticky;top:0;background:var(--band);color:#fff;font-weight:600;z-index:1}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+td.e{background:var(--err);color:var(--errk)}td.w{background:var(--warn);color:var(--warnk)}
+td.e:empty::after,td.w:empty::after{content:"—"}
+td[contenteditable]{cursor:text}td.ed{box-shadow:inset 3px 0 0 var(--ok)}
+td.src{color:var(--mute);font-size:12px}
+.mc{min-height:28px;padding:1px 10px;font-weight:700;font-size:13px;border-radius:6px}
+.mc.ev{background:#0b7a4b;color:#fff;border-color:#0b7a4b}
+#tip{position:fixed;z-index:9;max-width:320px;background:var(--ink);color:var(--panel);font-size:13px;padding:6px 10px;border-radius:6px;pointer-events:none;display:none}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.form label{font-size:13px;color:var(--mute)}
+.plist{display:grid;gap:6px}.prow{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0;font-size:14px}
+.prow button{min-height:34px;font-size:13px;padding:3px 10px}
+textarea{font:inherit;font-size:14px;width:100%;min-height:70px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+.note{font-size:14px;padding:10px 14px;border-radius:10px;background:var(--warn);color:var(--warnk);margin:10px 0}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+footer{padding:24px max(5vw,16px) 48px;color:var(--mute);font-size:13px}
+@media(max-width:600px){.stat b{font-size:22px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<nav class="tabs" role="tablist" aria-label="ส่วนของแอป"><div class="wrap tabrow">
+  <button type="button" role="tab" data-go="convert" class="on">แปลงไฟล์ → ซมโปะ</button>
+  <button type="button" role="tab" data-go="master">Master data <span class="tc" id="tcMaster"></span></button>
+  <button type="button" role="tab" data-go="coops">สหกรณ์ &amp; ค่าตั้งต้น <span class="tc" id="tcCoops"></span></button>
+</div></nav>
+<header class="band" data-tab="convert"><div class="wrap">
+  <button type="button" id="installBtn" hidden style="float:right;background:transparent;color:#fff;border-color:#6f86c4">ติดตั้งเป็นแอป</button>
+  <h1>แปลงไฟล์สหกรณ์ → ซมโปะ</h1>
+  <p class="sub">วางไฟล์ Excel หรือรูปเอกสารที่สหกรณ์หรือตัวแทนส่งมา ระบบจะจับหัวคอลัมน์ ใส่ MOTOR_CODE (รถไฟฟ้า E73 / สันดาป 730) แล้วออกไฟล์ตาม master template ชีท "ซมโปะ"</p>
+  <div class="drops">
+    <label class="drop" id="drop" tabindex="0">
+      <input type="file" id="file" accept=".xlsx,.xls,.xlsm,.csv" multiple hidden>
+      <svg class="dico" viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="4" width="32" height="40" rx="4" fill="#1d6f42"/><path d="M8 16h32M8 26h32M8 36h32M20 16v28M30 16v28" stroke="#fff" stroke-width="2" opacity=".6"/><rect x="8" y="4" width="32" height="12" rx="4" fill="#2a9d5c"/></svg>
+      <em>ช่อง 1</em><b>ไฟล์ Excel</b>
+      <span>ไฟล์รายการรถที่สหกรณ์ส่งมา<br>.xlsx .xls .csv · เลือกได้หลายไฟล์</span>
+    </label>
+    <label class="drop img" id="dropImg" tabindex="0">
+      <input type="file" id="imgFile" accept="image/jpeg,image/png,image/webp" multiple hidden>
+      <svg class="dico" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="8" width="40" height="32" rx="4" fill="#c2410c"/><circle cx="16" cy="19" r="4" fill="#fde68a"/><path d="M4 36l12-11 8 7 7-6 13 10v0a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#fff" opacity=".85"/></svg>
+      <em>ช่อง 2</em><b>รูปถ่าย / สแกน</b>
+      <span>ใบปะหน้า + เล่มทะเบียน (JPG, PNG)<br>ครั้งละไม่เกิน 10 รูป · ดูรายการและค่าใช้จ่ายก่อนกดยืนยัน<br>Claude อ่านทีละรูป · คิดเงินจาก API ของ TLG</span>
+      <span class="off" id="imgOff">ใช้ไม่ได้ในมุมมองนี้ — เปิดแอปในเบราว์เซอร์ที่ล็อกอินแล้ว</span>
+    </label>
+  </div>
+  <div class="tpl"><button type="button" id="tplBtn">ดาวน์โหลดเทมเพลตสำหรับสหกรณ์กรอก (.xlsx)</button><span id="tplMsg">ส่งให้สหกรณ์กรอก แล้วนำมาวางในช่อง 1 ได้ทันที</span></div>
+  <div class="stats" id="stats" hidden>
+    <div class="stat"><i>คันที่จะส่ง</i><b id="sTotal">0</b></div>
+    <div class="stat"><i>E73 · ไฟฟ้า</i><b id="sEv">0</b></div>
+    <div class="stat"><i>730 · สันดาป</i><b id="sIce">0</b></div>
+    <div class="stat" id="sErrBox"><i>แถวที่ต้องแก้</i><b id="sErr">0</b></div>
+    <div class="stat go"><button id="dl" type="button">ดาวน์โหลดไฟล์ซมโปะ</button></div>
+  </div>
+  <p class="sub" id="newIns" hidden style="margin:10px 0 0"></p>
+  <p id="dlMsg" class="sub" style="margin:10px 0 0" aria-live="polite"></p>
+</div></header>
+
+<section class="band" id="secImgs" data-tab="convert" hidden><div class="wrap">
+  <h2>รูปที่อ่าน</h2>
+  <p class="muted">เล่มทะเบียนให้ข้อมูลรถและผู้ครอบครอง · ใบปะหน้าให้วันเริ่มคุ้มครอง · เลขถังทุกคันถูกตรวจ check digit ถ้าไม่ผ่านจะขึ้นเหลืองให้เทียบกับรูป</p>
+  <div class="card pend" id="pendBox" hidden aria-live="polite">
+    <h3 id="pendTitle"></h3>
+    <div class="est" id="pendEst"></div>
+    <p class="muted" id="pendNote" style="margin:4px 0 0"></p>
+    <div class="ptools"><button type="button" class="pri" id="imgGo"></button><button type="button" id="imgCancel">ยกเลิกรูปที่ยังไม่ยืนยัน</button></div>
+  </div>
+  <div class="card cost" id="costCard"></div>
+  <div class="tools"><label class="muted" style="display:flex;gap:8px;align-items:center">โหมดอ่าน <select id="imgMode" style="width:auto"><option value="eco">ประหยัด — Haiku ก่อน อ่านซ้ำด้วย Sonnet เฉพาะรูปที่มีปัญหา</option><option value="acc">แม่นยำ — Sonnet ทุกรูป</option></select></label><span class="muted" id="imgSum"></span><button type="button" id="imgRetry" hidden>อ่านรูปที่ไม่สำเร็จอีกครั้ง</button><button type="button" id="imgStop" hidden>หยุด</button><button type="button" id="imgClear">ล้างรูปทั้งหมด</button></div>
+  <div class="card"><div class="ilist" id="ilist"></div></div>
+</div></section>
+
+<section class="band" id="secFiles" data-tab="convert" hidden><div class="wrap">
+  <h2>ชีทที่อ่านได้</h2>
+  <p class="muted">ติ๊กชีทที่จะรวมส่ง · ชีทที่เป็น master อยู่แล้วจะไม่ถูกเลือก · กด "ดูการจับคอลัมน์" เพื่อแก้ถ้าระบบจับผิด (ระบบจะจำไว้ใช้ครั้งหน้า)</p>
+  <div id="sheets"></div>
+</div></section>
+
+<section class="band" id="secGrid" data-tab="convert" hidden><div class="wrap">
+  <h2>ตรวจข้อมูลก่อนส่ง</h2>
+  <p class="muted">คลิกที่ช่องเพื่อแก้ได้เลย · ช่องแดง = ต้องแก้ · ช่องเหลือง = ระบบเดาให้ ควรเช็ก · คลิกปุ่ม MOTOR_CODE เพื่อสลับ E73/730 · ชี้ที่ช่องเพื่อดูเหตุผล</p>
+  <div class="tools">
+    <button class="chip on" data-f="all" type="button">ทั้งหมด</button>
+    <button class="chip" data-f="bad" type="button">เฉพาะที่ต้องแก้</button>
+    <button class="chip" data-f="warn" type="button">ที่ระบบเดาให้</button>
+    <span class="muted" id="skipInfo"></span>
+  </div>
+  <div class="scroll"><table id="grid"></table></div>
+</div></section>
+
+<section class="band" id="secMaster" data-tab="master"><div class="wrap">
+  <h2>Master data — รายการที่แจ้งซมโปะไปแล้ว</h2>
+  <p class="muted">ทุกครั้งที่ดาวน์โหลดไฟล์ซมโปะ ระบบเก็บรายการไว้บนเซิร์ฟเวอร์ ใช้ร่วมกันทั้งทีม · ถ้าเลขถังในไฟล์ใหม่เคยแจ้งแล้ว ตารางด้านบนจะเตือน <span id="mState"></span></p>
+  <div class="tools"><button type="button" class="pri" id="mDl" disabled>ดาวน์โหลด master data ทั้งหมด</button><input id="mQ" placeholder="ค้นหาทะเบียน / เลขถัง / ชื่อผู้เอาประกัน" style="max-width:360px"><span class="muted" id="mStats"></span><span class="muted" id="mMsg" aria-live="polite"></span></div>
+  <div class="card"><div class="plist" id="mList"></div></div>
+</div></section>
+
+<section class="band" id="secCoops" data-tab="coops"><div class="wrap grid2">
+  <div>
+    <h2>ผู้เอาประกัน (สหกรณ์)</h2>
+    <p class="muted">ถ้าชื่อในไฟล์ใกล้เคียงชื่อในรายการนี้ ระบบจะใช้ชื่อ เลขนิติบุคคล และที่อยู่จากที่นี่แทน (สะกดผิดเล็กน้อยก็จับได้) <span id="dbState"></span></p>
+    <div class="tools"><label class="btn" for="plFile" style="display:inline-flex;align-items:center">นำเข้ารายชื่อจาก Excel</label><input type="file" id="plFile" accept=".xlsx,.xls,.csv" hidden><span class="muted" id="plMsg">ไฟล์รายชื่อใหม่จะเขียนทับชื่อเดิมที่ตรงกัน</span></div>
+    <div class="card"><div class="plist" id="plist"></div></div>
+    <div class="card">
+      <div class="form" id="pform">
+        <div style="grid-column:1/-1"><label for="p_name">ชื่อผู้เอาประกัน (ตามที่ต้องการให้ขึ้นในไฟล์ซมโปะ)</label><input id="p_name"></div>
+        <div><label for="p_id">ID CARD / เลขนิติบุคคล</label><input id="p_id"></div>
+        <div><label for="p_addr">เลขที่ ถนน หมู่</label><input id="p_addr"></div>
+        <div><label for="p_sub">ตำบล/แขวง</label><input id="p_sub"></div>
+        <div><label for="p_dist">อำเภอ/เขต</label><input id="p_dist"></div>
+        <div><label for="p_prov">จังหวัด</label><input id="p_prov"></div>
+        <div><label for="p_zip">รหัสไปรษณีย์</label><input id="p_zip" inputmode="numeric"></div>
+        <div style="grid-column:1/-1"><label for="p_alias">ชื่ออื่นที่สหกรณ์ชอบเขียน (คั่นด้วย ,)</label><input id="p_alias"></div>
+      </div>
+      <div class="tools"><button class="pri" id="pSave" type="button">บันทึกผู้เอาประกัน</button><button id="pClear" type="button">ล้างฟอร์ม</button><span class="muted" id="pMsg"></span></div>
+    </div>
+  </div>
+  <div>
+    <h2>ค่าตั้งต้น</h2>
+    <p class="muted">ค่าที่สหกรณ์ไม่ได้ส่งมา ระบบจะเติมตามนี้ แยกตาม MOTOR_CODE</p>
+    <div class="card form" id="cfg">
+      <div><label for="c_cover">ประเภท</label><input id="c_cover"></div>
+      <div><label for="c_red">REDPLATE</label><input id="c_red"></div>
+      <div style="grid-column:1/-1"><b>E73 · รถไฟฟ้า</b></div>
+      <div><label for="c_ev_cc">CC/แรงม้า</label><input id="c_ev_cc"></div>
+      <div><label for="c_ev_sum">ทุน</label><input id="c_ev_sum"></div>
+      <div><label for="c_ev_prem">เบี้ยประเภท</label><input id="c_ev_prem" inputmode="decimal"></div>
+      <div><label for="c_ev_cmi">เบี้ยพรบ.</label><input id="c_ev_cmi" inputmode="decimal"></div>
+      <div style="grid-column:1/-1"><b>730 · รถสันดาป</b> <span class="muted">CC ใส่ "source" = ใช้ CC จากไฟล์สหกรณ์</span></div>
+      <div><label for="c_ice_cc">CC/แรงม้า</label><input id="c_ice_cc"></div>
+      <div><label for="c_ice_sum">ทุน</label><input id="c_ice_sum"></div>
+      <div><label for="c_ice_prem">เบี้ยประเภท</label><input id="c_ice_prem" inputmode="decimal"></div>
+      <div><label for="c_ice_cmi">เบี้ยพรบ.</label><input id="c_ice_cmi" inputmode="decimal"></div>
+      <div style="grid-column:1/-1"><label for="c_evb">ยี่ห้อที่เป็นรถไฟฟ้าทั้งยี่ห้อ (คั่นด้วย ,)</label><textarea id="c_evb"></textarea></div>
+      <div style="grid-column:1/-1"><label for="c_evm">รุ่นที่เป็นรถไฟฟ้า (คั่นด้วย ,)</label><textarea id="c_evm"></textarea></div>
+      <div style="grid-column:1/-1" class="tools"><button class="pri" id="cSave" type="button">บันทึกค่าตั้งต้น</button><span class="muted" id="cMsg"></span></div>
+    </div>
+  </div>
+</div></section>
+
+<footer data-tab="convert"><div class="wrap">ลำดับการตัดสิน MOTOR_CODE: ช่องเชื้อเพลิงในไฟล์ (ถ้ามี) → ยี่ห้อ/รุ่นตรงรายการรถไฟฟ้า = E73 → นอกนั้น = 730 · รหัสที่สหกรณ์ส่งมาใช้อ้างอิงเท่านั้น · ปี 2 หลักในวันที่ถือเป็น พ.ศ. (1/12/69 = 1 ธ.ค. 2026)</div></footer>
+<div id="tip"></div>
+
+<script src="core.js"></script>
+<script src="/vendor/xlsx.full.min.js"></script>
+<script src="/vendor/exceljs.min.js"></script>
+<script>
+{
+const C = window.Core, $ = s => document.querySelector(s);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LS = { get(k, d) { try { const v = localStorage.getItem('tlgsompo:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('tlgsompo:' + k, JSON.stringify(v)); } catch (e) {} } };
+const DEF_SETTINGS = { cover: 'ประเภท 3 + พรบ.', red: 'N', ev: { cc: 163, sum: '-', prem: 14500.64, cmi: 2041.56 }, ice: { cc: 'source', sum: '-', prem: '', cmi: '' }, evBrands: C.DEFAULT_EV.brands, evModels: C.DEFAULT_EV.models };
+const S = { files: [], rows: [], skipped: [], edits: {}, filter: 'all', profiles: LS.get('profiles', []), settings: Object.assign({}, DEF_SETTINGS, LS.get('settings', {})), aliases: LS.get('aliases', {}), db: null, editingProfile: null };
+
+// ---------- shared store (team-wide insured list, settings, learned headers) ----------
+(async () => {
+  let db = null; try { db = await window.claude?.use?.('db'); } catch (e) {}
+  if (!db) { $('#dbState').textContent = '· เก็บในเครื่องนี้เท่านั้น'; return; }
+  S.db = db; $('#dbState').textContent = '· ใช้ร่วมกันทั้งทีม';
+  db.collection('profiles').onSnapshot(snap => { S.profiles = snap.docs.map(d => Object.assign({ _id: d.id }, d.data())); LS.set('profiles', S.profiles); renderProfiles(); rebuild(); }, () => {});
+  db.doc('config/settings').onSnapshot(d => { if (d.exists) { S.settings = Object.assign({}, DEF_SETTINGS, d.data()); LS.set('settings', S.settings); fillCfg(); rebuild(); } }, () => {});
+  db.doc('config/aliases').onSnapshot(d => { if (d.exists) { S.aliases = Object.assign({}, d.data().map || {}); LS.set('aliases', S.aliases); } }, () => {});
+})();
+
+// ---------- reading files ----------
+const drop = $('#drop'), fileIn = $('#file');
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileIn.click(); } });
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('hov'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('hov'); }));
+const isImg = f => /^image\//.test(f.type);
+drop.addEventListener('drop', e => { const fs = [...e.dataTransfer.files]; const im = fs.filter(isImg); if (im.length && IMG.sample) addImages(im); readFiles(fs.filter(f => !isImg(f))); });
+fileIn.addEventListener('change', () => { readFiles(fileIn.files); fileIn.value = ''; });
+
+async function readFiles(list) {
+  for (const f of list) {
+    try {
+      const buf = await f.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array', cellDates: false, cellNF: true });
+      const sheets = wb.SheetNames.map(name => {
+        const aoa = C.sheetToAoa(XLSX, wb.Sheets[name]);
+        const analysis = C.analyzeSheet(aoa, S.aliases);
+        return { name, aoa, analysis, include: analysis.headerRow >= 0 && !analysis.masterLike };
+      });
+      S.files.push({ name: f.name, sheets });
+    } catch (e) { S.files.push({ name: f.name, error: 'อ่านไฟล์ไม่ได้: ' + e.message, sheets: [] }); }
+  }
+  rebuild();
+}
+
+// ---------- images (ใบปะหน้า + เล่มทะเบียน) via Claude ----------
+const IMG = { list: [], sample: null, max: 1, ctl: null, running: 0, stopped: false };
+const PROMPT = `You are reading ONE scanned Thai document page from a taxi-insurance submission. Image 1 is the whole page; any further images are zoomed crops of the upper and lower part of the same page — use them to read small characters.
+Decide its type:
+- "registration": a Thai vehicle registration book page titled "รายการจดทะเบียน" (with an owner section "เจ้าของรถ").
+- "cover": a cover sheet / table listing vehicles to insure (columns like ทะเบียน, เจ้าของรถ, วันที่ออกรถ, ครบกำหนด พรบ., ครบกำหนดประกัน).
+- "other": anything else.
+Reply with ONLY this JSON (omit "registration" for cover pages and "cover" for registration pages):
+{"type":"registration","registration":{"plate_prefix":"ทอ","plate_number":"5396","plate_province":"กรุงเทพมหานคร","reg_date":"2025-12-11","make":"MG","model":"EP","model_year":2024,"vin":"LSJE2403XRG018008","fuel":"ไฟฟ้า","cc_hp":"163 แรงม้า","seats":5,"owner":{"name":"","id":"","address":""},"possessor":{"name":"","id":"","house":"26/34 หมู่ 14","subdistrict":"คลองสอง","district":"คลองหลวง","province":"ปทุมธานี","postcode":"","postcode_guess":"12120"},"unclear":[]},
+ "cover":{"title":"","rows":[{"plate":"ทอ5396","insured":"","start_date":"2026-11-01","cmi_due":"2026-11-01","note":""}]}}
+Rules:
+- Thai documents use Buddhist Era years. Convert every date to Christian Era ISO (subtract 543; a 2-digit year such as 69 means 2569 BE = 2026). Model year "รุ่นปี ค.ศ." is already Christian Era.
+- In the cover table, start_date is the column "ครบกำหนดประกัน" (or "วันเริ่มคุ้มครอง"); cmi_due is "ครบกำหนด พรบ.". Include every row of the table.
+- vin is "เลขตัวรถ"/"เลขตัวถัง": copy it exactly, 17 characters, no spaces. VINs never contain I, O or Q (they are 1 or 0).
+- "ผู้ถือกรรมสิทธิ์" is the owner; "ผู้ครอบครอง" is the possessor. Split the possessor address into house (number, หมู่, ซอย, ถนน), subdistrict (ต./แขวง), district (อ./เขต), province — names without the ต./อ./แขวง/เขต prefix. If there is no possessor, copy the owner's name, id and split address into "possessor".
+- postcode only if printed; postcode_guess = the correct Thai postcode for that subdistrict/district if you know it.
+- Use "" for anything absent; never invent. List in "unclear" every field (vin, plate_number, plate_prefix, model_year, make, model, id, start_date …) you could not read with certainty.`;
+
+$('#dropImg').classList.add('disabled');
+(async () => {
+  let sm = null; try { sm = await window.claude?.use?.('sample'); } catch (e) {}
+  if (!sm) return;
+  const lim = await sm.limits().catch(() => null);
+  if (!lim?.images) return;
+  IMG.sample = sm; IMG.max = Math.max(1, Math.min(3, lim.images.maxCount || 1));
+  $('#dropImg').classList.remove('disabled');
+})();
+const dImg = $('#dropImg'), imgIn = $('#imgFile');
+dImg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); imgIn.click(); } });
+['dragenter', 'dragover'].forEach(t => dImg.addEventListener(t, e => { e.preventDefault(); e.stopPropagation(); dImg.classList.add('hov'); }));
+['dragleave', 'drop'].forEach(t => dImg.addEventListener(t, e => { e.preventDefault(); e.stopPropagation(); dImg.classList.remove('hov'); }));
+dImg.addEventListener('drop', e => { const fs = [...e.dataTransfer.files]; if (IMG.sample) addImages(fs.filter(isImg)); readFiles(fs.filter(f => !isImg(f))); });
+dImg.addEventListener('click', e => { if (!IMG.sample) e.preventDefault(); });
+imgIn.addEventListener('change', () => { addImages(imgIn.files); imgIn.value = ''; });
+$('#imgRetry').addEventListener('click', () => { IMG.list.forEach(x => { if (x.status === 'error') x.status = 'queue'; }); IMG.stopped = false; pump(); });
+$('#imgStop').addEventListener('click', () => { IMG.stopped = true; IMG.ctl?.abort(); });
+$('#imgGo').addEventListener('click', () => { IMG.list.forEach(x => { if (x.status === 'pending') x.status = 'queue'; }); IMG.skipped = 0; IMG.stopped = false; renderImgs(); pump(); });
+$('#imgCancel').addEventListener('click', () => { IMG.list = IMG.list.filter(x => { if (x.status !== 'pending') return true; URL.revokeObjectURL(x.url); return false; }); IMG.skipped = 0; renderImgs(); });
+$('#ilist').addEventListener('click', e => { const b = e.target.closest('button.rm'); if (!b) return; const i = IMG.list.findIndex(x => x.id === b.dataset.rm && x.status === 'pending'); if (i < 0) return; URL.revokeObjectURL(IMG.list[i].url); IMG.list.splice(i, 1); renderImgs(); });
+$('#imgClear').addEventListener('click', () => { IMG.ctl?.abort(); IMG.list.forEach(x => URL.revokeObjectURL(x.url)); IMG.list = []; S.files = S.files.filter(f => !f.fromImages); renderImgs(); rebuild(); });
+
+const MAX_BATCH = 10;   // images per confirmation round
+function addImages(files) {
+  let room = MAX_BATCH - IMG.list.filter(x => x.status === 'pending').length, skipped = 0;
+  for (const f of files) {
+    if (!/^image\//.test(f.type)) continue;
+    if (room <= 0) { skipped++; continue; }
+    IMG.list.push({ id: Math.random().toString(36).slice(2), name: f.name, file: f, url: URL.createObjectURL(f), status: 'pending' }); room--;
+  }
+  IMG.skipped = skipped; renderImgs();   // nothing is read until the user confirms (#imgGo)
+}
+// ---- cost estimate (API-equivalent; the platform bills the viewer's Claude plan and reports no token counts) ----
+// quick tier = Haiku 5.5 ($0.10 / $0.50 per MTok, no thinking); default tier = Sonnet 5.5 ($2 / $10, thinks first)
+const TIERS = { quick: { pin: 0.10, pout: 0.50, think: [0, 0], th: 'Haiku' }, default: { pin: 2, pout: 10, think: [0, 0], th: 'Sonnet' } };   // on TLG's own API the careful read runs without extended thinking
+const COST = Object.assign({ fx: 32.5 }, LS.get('cost', {}));
+const PROMPT_TOK = 1100, OUT_EST = 700, ESC_RATE = 0.15;   // ESC_RATE: share of pages expected to need a second, careful read
+const imgTok = px => Math.round(Math.min(px, 1.2e6) / 750); // images are downsized to ~1.2 MP; ~750 px per token
+IMG.mode = LS.get('imgMode2', 'eco');
+async function crops(file) {
+  let bmp = null; try { bmp = await createImageBitmap(file); } catch (e) {}
+  const px0 = bmp ? bmp.width * bmp.height : 1.2e6;
+  if (!bmp || IMG.max < 2) return { blobs: [file], px: [px0] };
+  try {
+    const W = bmp.width, H = bmp.height, blobs = [file], px = [px0];
+    const cut = async (y0, y1) => { const c = document.createElement('canvas'); c.width = W; c.height = Math.round(H * (y1 - y0)); c.getContext('2d').drawImage(bmp, 0, -Math.round(H * y0)); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92)); if (b) { blobs.push(b); px.push(c.width * c.height); } };
+    await cut(0, 0.56); if (IMG.max >= 3) await cut(0.42, 1);
+    return { blobs, px };
+  } catch (e) { return { blobs: [file], px: [px0] }; }
+}
+const callUsd = (tier, inTok, outTok, hi) => { const t = TIERS[tier]; return inTok / 1e6 * t.pin + (outTok + t.think[hi ? 1 : 0]) / 1e6 * t.pout; };
+const fmtUsd = v => '$' + (v < 0.1 ? v.toFixed(4) : v.toFixed(2)), fmtThb = v => { const b = v * COST.fx; return '฿' + (b < 1 ? b.toFixed(3) : b < 10 ? b.toFixed(2) : b.toFixed(1)); };
+function estPage(hi) { // one page not read yet
+  const inTok = PROMPT_TOK + Math.min(3, IMG.max) * 1600;
+  if (IMG.mode === 'acc') return callUsd('default', inTok, OUT_EST, hi);
+  return callUsd('quick', inTok, OUT_EST, hi) + (hi ? 0.3 : ESC_RATE) * callUsd('default', inTok, OUT_EST, hi);
+}
+const TEAM = { text: '', at: 0 };
+async function loadTeamUse() {
+  if (!window.TLG || Date.now() - TEAM.at < 60000) return; TEAM.at = Date.now();
+  try {
+    const j = await window.TLG.usage(31), month = j.today.slice(0, 7); let calls = 0, usdM = 0, callsT = 0;
+    for (const r of j.rows) { const t = /haiku/.test(r.model) ? TIERS.quick : TIERS.default, v = r.in_tok / 1e6 * t.pin + r.out_tok / 1e6 * t.pout; if (r.day.startsWith(month)) { calls += r.calls; usdM += v; } if (r.day === j.today) callsT += r.calls; }
+    TEAM.text = `ทั้งทีมเดือนนี้: อ่าน ${calls} ครั้ง ≈ ${fmtThb(usdM)} · วันนี้ ${callsT}/${j.limit} ครั้ง (เพดานต่อวัน)`;
+    const el = document.getElementById('teamUse'); if (el) el.textContent = TEAM.text;
+  } catch (e) {}
+}
+function renderCost() {
+  const done = IMG.list.filter(x => x.calls && x.calls.length), pend = IMG.list.filter(x => x.status === 'queue' || x.status === 'reading');
+  let lo = 0, hi = 0, calls = 0, nEsc = 0;
+  for (const x of done) { for (const c of x.calls) { lo += callUsd(c.tier, c.inTok, c.outTok, 0); hi += callUsd(c.tier, c.inTok, c.outTok, 1); calls++; } if (x.escalated) nEsc++; }
+  for (const x of pend) { lo += estPage(0); hi += estPage(1); }
+  renderPend();
+  const n = IMG.list.filter(x => x.status !== 'pending').length, cars = S.rows.filter(o => o._img).length, mid = (lo + hi) / 2;
+  $('#costCard').hidden = !n; $('#costCard').innerHTML = n ? `
+    <div><i>${pend.length ? 'ประมาณการทั้งชุด' : 'ใช้ไปทั้งชุด (ประมาณ)'}</i><b>${lo === hi ? fmtThb(lo) : fmtThb(lo) + '–' + fmtThb(hi)}</b></div>
+    <div><i>ต่อรูป</i><b>~${fmtThb(mid / n)}</b></div>
+    <div><i>ต่อคันในไฟล์</i><b>${cars ? '~' + fmtThb(mid / cars) : '—'}</b></div>
+    <div><i>เทียบเป็น USD</i><b>${fmtUsd(mid)}</b></div>
+    <div><i>อ่านซ้ำแบบละเอียด</i><b>${nEsc} รูป</b></div>
+    <p>${IMG.mode === 'eco' ? 'โหมดประหยัด: อ่านด้วย Haiku ก่อน ถ้าเลขถังไม่ผ่าน check digit หรือข้อมูลสำคัญขาด/ไม่ชัด จะอ่านรูปนั้นซ้ำด้วย Sonnet ให้อัตโนมัติ' : 'โหมดแม่นยำ: อ่านทุกรูปด้วย Sonnet'} · คิดแบบราคา API (Haiku $0.10/$0.50, Sonnet $2/$10 ต่อล้านโทเคน · 1 USD = <input id="cFx" value="${COST.fx}" inputmode="decimal" aria-label="อัตราแลกเปลี่ยน"> บาท) · ตัวเลขของรูปที่อ่านแล้วมาจากจำนวนโทเคนจริงที่ API แจ้งกลับ · คิดเงินจากบัญชี API ของ TLG · ไฟล์ Excel ไม่ใช้ Claude</p><p id="teamUse">${esc(TEAM.text)}</p>` : '';
+  loadTeamUse();
+}
+function renderPend() {
+  const p = IMG.list.filter(x => x.status === 'pending'), box = $('#pendBox');
+  box.hidden = !p.length && !IMG.skipped; if (box.hidden) return;
+  const lo = p.length * estPage(0), hi = p.length * estPage(1), busy = IMG.list.some(x => ['queue', 'reading', 'reading2'].includes(x.status));
+  $('#pendTitle').textContent = p.length ? `รอยืนยัน ${p.length} รูป (สูงสุด ${MAX_BATCH} รูปต่อครั้ง)` : `รับได้ครั้งละ ${MAX_BATCH} รูป`;
+  $('#pendEst').textContent = p.length ? `ประมาณ ${fmtThb(lo)}–${fmtThb(hi)}  ·  ~${fmtThb((lo + hi) / 2 / p.length)} ต่อรูป` : '';
+  $('#pendNote').textContent = [IMG.skipped ? `ข้าม ${IMG.skipped} รูปที่เกิน ${MAX_BATCH} รูป — ยืนยันชุดนี้ก่อน แล้วค่อยเพิ่มรูปที่เหลือ` : '', p.length ? `ตรวจรายการด้านล่าง กด "เอาออก" รูปที่ไม่ต้องอ่านได้ · ค่าประมาณตาม${IMG.mode === 'eco' ? 'โหมดประหยัด' : 'โหมดแม่นยำ'} (เปลี่ยนโหมดได้ที่ "โหมดอ่าน")` : '', busy ? 'ชุดก่อนหน้ายังอ่านอยู่ ชุดนี้จะต่อคิวหลังจากนั้น' : ''].filter(Boolean).join(' · ');
+  const go = $('#imgGo'); go.hidden = !p.length; go.textContent = `ยืนยันแปลง ${p.length} รูปเป็นข้อมูล`; $('#imgCancel').hidden = !p.length;
+}
+$('#costCard').addEventListener('change', e => { if (e.target.id !== 'cFx') return; const v = Number(e.target.value); if (v > 0) { COST.fx = v; LS.set('cost', COST); } renderCost(); });
+$('#imgMode').value = IMG.mode;
+$('#imgMode').addEventListener('change', e => { IMG.mode = e.target.value; LS.set('imgMode2', IMG.mode); renderCost(); });
+
+const REQ_REG = ['plate_prefix', 'plate_number', 'make', 'model_year', 'vin'];
+function needsCareful(d) {
+  if (!d || !d.type || d.type === 'other') return 'ระบุประเภทเอกสารไม่ได้';
+  if (d.type === 'registration') {
+    const r = d.registration || {};
+    if (!C.vinCheck(r.vin)) return 'เลขถังไม่ผ่าน check digit';
+    if (REQ_REG.some(k => !String(r[k] ?? '').trim())) return 'ข้อมูลสำคัญขาด';
+    if ((r.unclear || []).some(k => REQ_REG.includes(k))) return 'อ่านไม่ชัด';
+    const p = r.possessor && r.possessor.name ? r.possessor : r.owner || {};
+    if (!p.name || !p.id) return 'ไม่มีชื่อ/เลขผู้เอาประกัน';
+  }
+  if (d.type === 'cover') { const rows = d.cover?.rows || []; if (!rows.length || rows.some(x => !x.plate || !/^\d{4}-\d{2}-\d{2}/.test(x.start_date || ''))) return 'ตารางใบปะหน้าไม่ครบ'; }
+  return '';
+}
+async function readOne(x) {
+  x.status = 'reading'; x.calls = []; x.escalated = false; x.escWhy = ''; renderImgs();
+  IMG.ctl = IMG.ctl || new AbortController();
+  try {
+    const { blobs, px } = await crops(x.file);
+    const inTok = PROMPT_TOK + px.reduce((a, p) => a + imgTok(p), 0);
+    const prompt = PROMPT + (blobs.length > 1 ? '' : '\n(Only the whole page is attached this time — no zoomed crops.)');
+    const call = async tier => { let u = null; const d = await IMG.sample.json(prompt, { images: blobs, signal: IMG.ctl.signal, modelTier: tier, onUsage: v => { u = v; } }); x.calls.push({ tier, inTok: u ? u.in : inTok, outTok: u ? u.out : Math.round(JSON.stringify(d).length / 2.2), real: !!u }); return d; };
+    let d = await call(IMG.mode === 'acc' ? 'default' : 'quick');
+    if (IMG.mode === 'eco') { const why = needsCareful(d); if (why) { x.escalated = true; x.escWhy = why; x.status = 'reading2'; renderImgs(); try { d = await call('default'); } catch (e) { if (e?.code === 'cancelled') throw e; } } }
+    x.data = d; x.type = d?.type || 'other'; x.status = 'done';
+  } catch (e) {
+    x.status = 'error'; x.err = e?.code || e?.message || String(e);
+    if (['not_granted', 'sampling_disabled', 'images_unavailable', 'not_declared'].includes(e?.code)) { IMG.stopped = true; x.err = 'ไม่ได้อนุญาตให้ใช้ Claude อ่านรูป'; }
+    if (e?.code === 'rate_limited') { IMG.stopped = true; x.err = 'ใช้งานถี่เกินไป — รอสักครู่แล้วกด "อ่านอีกครั้ง"'; }
+    if (e?.code === 'cancelled') { x.status = 'queue'; x.err = ''; }
+  }
+  buildImageSheet(); renderImgs();
+}
+async function pump() {
+  if (!IMG.sample) return;
+  while (!IMG.stopped && IMG.running < 2) {
+    const x = IMG.list.find(i => i.status === 'queue'); if (!x) break;
+    IMG.running++; readOne(x).finally(() => { IMG.running--; if (!IMG.running) IMG.ctl = null; pump(); });
+  }
+  renderImgs();
+}
+const pkey = s => String(s || '').replace(/[\s\-.]/g, '');
+const TYPE_TH = { registration: 'เล่มทะเบียน', cover: 'ใบปะหน้า', other: 'ไม่ใช่เอกสารที่ใช้' };
+function renderImgs() {
+  $('#secImgs').hidden = !IMG.list.length;
+  const c = st => IMG.list.filter(x => x.status === st).length;
+  const nC = IMG.list.length - c('pending');
+  $('#imgSum').textContent = nC ? `อ่านแล้ว ${c('done')}/${nC}${c('reading') + c('reading2') ? ` · กำลังอ่าน ${c('reading') + c('reading2')}` : ''}${c('error') ? ` · ไม่สำเร็จ ${c('error')}` : ''}` : '';
+  $('#imgRetry').hidden = !c('error') && !(IMG.stopped && c('queue'));
+  $('#imgStop').hidden = !c('reading') && !c('reading2');
+  renderCost();
+  $('#ilist').innerHTML = IMG.list.map(x => {
+    const d = x.data || {}, r = d.registration || {}, cv = d.cover || {};
+    const info = x.status === 'done' ? (x.type === 'registration' ? `${esc(TYPE_TH.registration)} · ${esc((r.plate_prefix || '') + ' ' + (r.plate_number || ''))} · ${esc(r.vin || '')} ${r.vin && !C.vinCheck(r.vin) ? '<span class="tag w">เลขถังไม่ผ่าน check digit</span>' : ''}`
+      : x.type === 'cover' ? `${esc(TYPE_TH.cover)} · ${(cv.rows || []).length} คัน` : esc(TYPE_TH.other))
+      : x.status === 'reading' ? 'กำลังอ่าน…' : x.status === 'reading2' ? `อ่านซ้ำแบบละเอียด (${esc(x.escWhy)})…` : x.status === 'error' ? `<span class="tag e">${esc(x.err)}</span>` : x.status === 'pending' ? 'รอยืนยัน' : 'รอคิว';
+    return `<div class="irow"><img src="${esc(x.url)}" alt=""><span><b>${esc(x.name)}</b>${x.status === 'done' && x.escalated ? ` <span class="tag">อ่านซ้ำ: ${esc(x.escWhy)}</span>` : ''}<br><span class="muted">${info}</span></span>${x.status === 'pending' ? `<button type="button" class="rm" data-rm="${esc(x.id)}" aria-label="เอาออก ${esc(x.name)}">เอาออก</button>` : `<span class="tag${x.status === 'done' ? ' o' : ''}">${x.status === 'done' ? '✓' : ''}</span>`}</div>`;
+  }).join('');
+}
+function buildImageSheet() {
+  const regs = [], covers = new Map();
+  for (const x of IMG.list) {
+    if (x.status !== 'done') continue;
+    if (x.type === 'registration' && x.data.registration) regs.push({ ...x.data.registration, _img: x.name });
+    if (x.type === 'cover') for (const row of x.data.cover?.rows || []) if (row.plate) covers.set(pkey(row.plate), { ...row, _img: x.name });
+  }
+  const H = ['ชื่อผู้เอาประกัน', 'เลขผู้เสียภาษี', 'ที่อยู่', 'ตำบล', 'อำเภอ', 'จังหวัด', 'รหัสไปรษณีย์', 'ยี่ห้อ', 'รุ่น', 'ปีรถ', 'เชื้อเพลิง', 'CC', 'ทะเบียนรถ', 'จังหวัดทะเบียน', 'เลขตัวถัง', 'วันเริ่มคุ้มครอง', 'วันสิ้นสุดคุ้มครอง'];
+  const aoa = [H], meta = {}, seen = new Set();
+  const iso = v => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return v || ''; let y = +m[1]; if (y > 2400) y -= 543; return new Date(Date.UTC(y, +m[2] - 1, +m[3])); };
+  const UNCLEAR = { vin: 'vin', plate_number: 'plateP', plate_prefix: 'plateP', model_year: 'year', make: 'make', model: 'model', id: 'id', start_date: 'start', plate_province: 'plateProv' };
+  for (const r of regs) {
+    const plate = `${r.plate_prefix || ''} ${r.plate_number || ''}`.trim(), k = pkey(plate), cv = covers.get(k); seen.add(k);
+    const p = r.possessor && r.possessor.name ? r.possessor : (r.owner || {});
+    const zip = p.postcode || p.postcode_guess || '';
+    const st = cv ? iso(cv.start_date) : '';
+    const en = st instanceof Date ? new Date(Date.UTC(st.getUTCFullYear() + 1, st.getUTCMonth(), st.getUTCDate())) : '';
+    aoa.push([p.name || '', p.id || '', p.house || p.address || '', p.subdistrict || '', p.district || '', p.province || '', zip, r.make || '', r.model || '', r.model_year || '', r.fuel || '', r.cc_hp || '', plate, r.plate_province || '', r.vin || '', st, en]);
+    const f = {};
+    for (const u of r.unclear || []) if (UNCLEAR[u]) f[UNCLEAR[u]] = { lvl: 'warn', msg: 'Claude อ่านไม่ชัด — เทียบกับรูป ' + r._img };
+    if (r.vin && !C.vinCheck(r.vin)) f.vin = { lvl: 'warn', msg: 'เลขถังไม่ผ่าน check digit — น่าจะอ่านผิด 1 ตัว เทียบกับรูป ' + r._img };
+    if (!p.postcode && p.postcode_guess) f.zip = { lvl: 'warn', msg: 'เล่มทะเบียนไม่มีรหัสไปรษณีย์ — Claude เติมให้จาก ต./อ.' };
+    if (!cv) f.start = { lvl: 'err', msg: 'ไม่พบทะเบียนนี้ในใบปะหน้า — ใส่วันเริ่มคุ้มครองเอง' };
+    meta[aoa.length - 1] = { flags: f, src: 'รูป › ' + plate, img: r._img };
+  }
+  for (const [k, cv] of covers) if (!seen.has(k)) {
+    const st2 = iso(cv.start_date), en2 = st2 instanceof Date ? new Date(Date.UTC(st2.getUTCFullYear() + 1, st2.getUTCMonth(), st2.getUTCDate())) : '';
+    aoa.push([cv.insured || '', '', '', '', '', '', '', '', '', '', '', '', cv.plate, '', '', st2, en2]);
+    meta[aoa.length - 1] = { flags: { vin: { lvl: 'err', msg: 'มีในใบปะหน้าแต่ไม่มีรูปเล่มทะเบียน' } }, src: 'รูป › ' + cv.plate, img: cv._img };
+  }
+  S.files = S.files.filter(f => !f.fromImages);
+  if (aoa.length > 1) {
+    const analysis = C.analyzeSheet(aoa, {});
+    S.files.unshift({ name: 'รูปภาพ', fromImages: true, sheets: [{ name: `อ่านจากรูป (${regs.length} เล่ม${covers.size ? `, ใบปะหน้า ${covers.size} คัน` : ''})`, aoa, analysis, include: true, meta }] });
+  }
+  rebuild();
+}
+
+// ---------- pipeline ----------
+function rebuild() {
+  const ev = { brands: S.settings.evBrands, models: S.settings.evModels, fuelEV: C.DEFAULT_EV.fuelEV, fuelICE: C.DEFAULT_EV.fuelICE };
+  let rows = [], skipped = [];
+  S.files.forEach(f => f.sheets.forEach(sh => {
+    if (!sh.include || sh.analysis.headerRow < 0) { sh.count = 0; return; }
+    const r = C.extractRows(sh.aoa, sh.analysis, { profiles: S.profiles, ev, defaults: S.settings, sheetLabel: f.name + ' › ' + sh.name });
+    if (sh.meta) for (const o of r.rows) { const m = sh.meta[o._row]; if (!m) continue; o._src = m.src; o._img = m.img; for (const k in m.flags) if (!o._flags[k] || o._flags[k].lvl !== 'err') o._flags[k] = m.flags[k]; }
+    sh.count = r.rows.length; rows = rows.concat(r.rows); skipped = skipped.concat(r.skipped.map(x => Object.assign({ sheet: sh.name }, x)));
+  }));
+  rows.forEach(applyEdits);
+  C.markDuplicates(rows); flagHistory(rows);
+  S.rows = rows; S.skipped = skipped;
+  render();
+}
+function applyEdits(o) {
+  const e = S.edits[o._src]; if (!e) return;
+  for (const k in e) {
+    if (k === 'motor') { o.motor = e.motor; o.motorAuto = false; o._motorWhy = 'แก้ด้วยมือ'; delete o._flags.motor; C.applyDefaults(o, S.settings); }
+    else { o[k] = (k === 'start' || k === 'end') ? (C.parseDate(e[k]) || e[k]) : e[k]; delete o._flags[k]; o['_ed_' + k] = 1; if (k === 'plateP') { o._red = /แดง/.test(String(e[k])); if (o._red) { o.plateP = 'ป้ายแดง'; o.red = 'Y'; delete o._flags.plateP; } else if (!e.red) o.red = S.settings.red; } }
+  }
+}
+const rowLevel = o => { const l = Object.values(o._flags).map(f => f.lvl); return l.includes('err') ? 'err' : l.includes('warn') ? 'warn' : 'ok'; };
+
+// ---------- rendering ----------
+const FIELD_OPTS = Object.entries(C.FIELD_LABELS);
+function render() {
+  const any = S.files.length > 0;
+  $('#stats').hidden = $('#secFiles').hidden = $('#secGrid').hidden = !any;
+  const bad = S.rows.filter(o => rowLevel(o) === 'err').length;
+  $('#sTotal').textContent = S.rows.length; $('#sEv').textContent = S.rows.filter(o => o.motor === 'E73').length;
+  $('#sIce').textContent = S.rows.filter(o => o.motor === '730').length; $('#sErr').textContent = bad;
+  $('#sErrBox').classList.toggle('bad', bad > 0);
+  $('#dl').disabled = !S.rows.length;
+  $('#dl').textContent = bad ? `ดาวน์โหลด (${bad} แถวยังไม่ครบ)` : 'ดาวน์โหลดไฟล์ซมโปะ';
+  renderSheets(); renderGrid(); renderProfiles(); renderCost(); tabCounts();
+}
+
+function renderSheets() {
+  $('#sheets').innerHTML = S.files.map((f, fi) => f.error ? `<div class="card"><b>${esc(f.name)}</b> <span class="tag e">${esc(f.error)}</span></div>` :
+    f.sheets.map((sh, si) => {
+      const a = sh.analysis, id = `s${fi}_${si}`;
+      const tag = a.headerRow < 0 ? '<span class="tag">ไม่พบหัวตาราง</span>' : a.masterLike ? '<span class="tag">เป็น master อยู่แล้ว</span>' : sh.include ? `<span class="tag o">${sh.count} คัน · หัวตารางแถว ${a.headerRow + 1}</span>` : '<span class="tag">ไม่รวม</span>';
+      const map = a.headerRow < 0 ? '' : `<details${sh.open ? ' open' : ''} data-k="${fi}:${si}"><summary>ดูการจับคอลัมน์</summary><div class="map">${a.columns.filter(c => !c.cont).map(c =>
+        `<div class="${c.how === 'learned' ? 'lr' : c.how === 'fuzzy' ? 'fz' : ''}"><span title="${esc(c.how)}">${esc(c.header)}</span><select data-k="${fi}:${si}:${c.idx}">${FIELD_OPTS.map(([k, l]) => `<option value="${k}"${k === c.field ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`).join('')}</div></details>`;
+      return `<div class="card"><div class="sheet"><label><input type="checkbox" id="${id}" data-k="${fi}:${si}"${sh.include ? ' checked' : ''}${a.headerRow < 0 ? ' disabled' : ''}>${esc(f.name)} › ${esc(sh.name)}</label>${tag}</div>${map}</div>`;
+    }).join('')).join('');
+}
+$('#sheets').addEventListener('change', e => {
+  const k = e.target.dataset.k; if (!k) return;
+  const [fi, si, ci] = k.split(':').map(Number), sh = S.files[fi].sheets[si];
+  if (e.target.type === 'checkbox') { sh.include = e.target.checked; return rebuild(); }
+  const col = sh.analysis.columns.find(c => c.idx === ci); const field = e.target.value;
+  col.field = field; col.how = 'learned';
+  sh.analysis.columns.forEach(c => { if (c.parent === ci) c.field = field; });
+  sh.open = true;
+  S.aliases[C.norm(col.header)] = field; LS.set('aliases', S.aliases);
+  if (S.db) S.db.doc('config/aliases').set({ map: S.aliases }).catch(() => {});
+  rebuild();
+});
+$('#sheets').addEventListener('toggle', e => { const k = e.target.dataset?.k; if (k) { const [fi, si] = k.split(':').map(Number); S.files[fi].sheets[si].open = e.target.open; } }, true);
+
+const COLS = C.OUT_KEYS.map((k, i) => ({ k, h: C.MASTER_HEADERS[i] || 'ลำดับ' }));
+const NUMK = new Set(['seq', 'zip', 'year', 'plateN', 'cc', 'prem', 'cmi']);
+function cellVal(o, k, i) { const v = k === 'seq' ? i + 1 : o[k]; return v instanceof Date ? C.fmtDate(v) : (typeof v === 'number' && (k === 'prem' || k === 'cmi')) ? v.toLocaleString('en-US', { minimumFractionDigits: 2 }) : (v ?? ''); }
+function renderGrid() {
+  const list = S.rows.map((o, i) => [o, i]).filter(([o]) => S.filter === 'all' || (S.filter === 'bad' ? rowLevel(o) === 'err' : rowLevel(o) !== 'ok'));
+  const head = `<thead><tr>${COLS.map(c => `<th>${esc(c.h)}</th>`).join('')}<th>มาจาก</th></tr></thead>`;
+  const body = list.map(([o, i]) => `<tr data-i="${i}">${COLS.map(({ k }) => {
+    const f = o._flags[k] || (k === 'plateN' ? o._flags.plateP : null);
+    const cls = [f ? (f.lvl === 'err' ? 'e' : f.lvl === 'warn' ? 'w' : '') : '', NUMK.has(k) ? 'n' : '', o['_ed_' + k] ? 'ed' : ''].join(' ').trim();
+    const tip = k === 'motor' ? o._motorWhy : f ? f.msg : '';
+    if (k === 'motor') return `<td class="${cls}" data-tip="${esc(tip)}"><button type="button" class="mc${o.motor === 'E73' ? ' ev' : ''}" data-mc="${i}">${esc(o.motor)}</button></td>`;
+    if (k === 'seq') return `<td class="n">${i + 1}</td>`;
+    return `<td class="${cls}" data-k="${k}" data-tip="${esc(tip)}" contenteditable="plaintext-only" spellcheck="false">${esc(cellVal(o, k, i))}</td>`;
+  }).join('')}<td class="src">${esc(o._src)}${o._profile ? ' · ✓ ' + esc(o._profile) : ''}</td></tr>`).join('');
+  $('#grid').innerHTML = head + '<tbody>' + (body || `<tr><td colspan="${COLS.length + 1}" class="empty">ไม่มีแถวในมุมมองนี้</td></tr>`) + '</tbody>';
+  $('#skipInfo').textContent = S.skipped.length ? `ข้าม ${S.skipped.length} แถว (${[...new Set(S.skipped.map(s => s.why.split(' (')[0]))].join(', ')})` : '';
+}
+document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { S.filter = b.dataset.f; document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); renderGrid(); }));
+const grid = $('#grid');
+grid.addEventListener('click', e => {
+  const b = e.target.closest('[data-mc]'); if (!b) return;
+  const o = S.rows[+b.dataset.mc]; const next = o.motor === 'E73' ? '730' : 'E73';
+  (S.edits[o._src] = S.edits[o._src] || {}).motor = next; rebuild();
+});
+grid.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('td[contenteditable]')) { e.preventDefault(); e.target.blur(); } });
+grid.addEventListener('focusout', e => {
+  const td = e.target; if (!td.matches?.('td[contenteditable]')) return;
+  const o = S.rows[+td.closest('tr').dataset.i], k = td.dataset.k, v = td.textContent.trim();
+  if (String(cellVal(o, k, 0)) === v) return;
+  (S.edits[o._src] = S.edits[o._src] || {})[k] = NUMK.has(k) && v !== '' && !isNaN(v.replace(/,/g, '')) ? +v.replace(/,/g, '') : v;
+  rebuild();
+});
+const tip = $('#tip');
+grid.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (t && t.dataset.tip) { tip.textContent = t.dataset.tip; tip.style.display = 'block'; const r = t.getBoundingClientRect(); tip.style.left = Math.min(r.left, innerWidth - 330) + 'px'; tip.style.top = (r.bottom + 4) + 'px'; } else tip.style.display = 'none'; });
+grid.addEventListener('mouseleave', () => tip.style.display = 'none');
+document.addEventListener('scroll', () => tip.style.display = 'none', true);
+
+// ---------- export ----------
+const ACC_FMT = '_-* #,##0.00_-;\\-* #,##0.00_-;_-* "-"??_-;_-@_-';
+function sompoSheet(wb, name, matrix, extraHead) {
+  const ws = wb.addWorksheet(name), off = extraHead ? extraHead.length : 0;
+  ws.columns = (extraHead || []).map(() => ({ width: 16 })).concat(C.COL_WIDTHS.map(w => ({ width: w })), extraHead ? [{ width: 30 }] : []);
+  const thin = { style: 'thin' }, border = { top: thin, left: thin, bottom: thin, right: thin };
+  const font = c => c <= 8 ? { name: 'Tahoma', size: 10 } : { name: 'Calibri', size: 11 };
+  const hr = ws.addRow((extraHead || []).concat(C.MASTER_HEADERS.map(h => h || null), extraHead ? ['ที่มา'] : []));
+  hr.eachCell({ includeEmpty: true }, (cell, c) => { const k = c - off; cell.font = k >= 1 ? font(k) : { name: 'Tahoma', size: 10, bold: true }; cell.border = border; if (k <= 8) cell.alignment = { horizontal: 'center' }; });
+  matrix.forEach(vals => {
+    const r = ws.addRow(vals.map(v => v === '' ? null : v));
+    r.eachCell({ includeEmpty: true }, (cell, c) => {
+      const k = c - off; cell.font = k >= 1 && k <= 24 ? font(k) : { name: 'Tahoma', size: 10 }; cell.border = border;
+      if (k === 3) { cell.numFmt = '@'; if (cell.value != null) cell.value = String(cell.value); }
+      if (k === 10 || k === 11) cell.numFmt = 'mm-dd-yy';
+      if (k === 24) cell.numFmt = ACC_FMT;
+      if (extraHead && c === 1) cell.numFmt = 'dd/mm/yyyy hh:mm';
+    });
+  });
+  if (extraHead) { ws.views = [{ state: 'frozen', ySplit: 1 }]; ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: off + 25 } }; }
+  return ws;
+}
+async function saveXlsx(wb, name, msgEl) {
+  const buf = await wb.xlsx.writeBuffer();
+  const dls = await window.claude?.use?.('downloads');
+  if (!dls) { msgEl.textContent = 'หน้านี้ดาวน์โหลดไม่ได้ในมุมมองนี้ — เปิดลิงก์ artifact ในเบราว์เซอร์แล้วลองใหม่'; return false; }
+  await dls.save({ filename: name, data: new Blob([buf]) });
+  return true;
+}
+// ---------- blank submission template for co-ops (headers the converter reads directly) ----------
+const TPL = [
+  ['ลำดับ', 6, 'ลำดับรถ 1, 2, 3 …', '1', ''],
+  ['ชื่อผู้เอาประกัน', 32, 'ชื่อสหกรณ์ / บริษัท / บุคคล ตามที่จะออกกรมธรรม์', 'สหกรณ์แท็กซี่ตัวอย่าง จำกัด', 'จำเป็น'],
+  ['เลขบัตรประชาชน / เลขนิติบุคคล', 22, 'ตัวเลข 13 หลัก ไม่ต้องมีขีด', '0105556000001', 'จำเป็น'],
+  ['ที่อยู่ (เลขที่ หมู่ ถนน)', 28, 'บ้านเลขที่ หมู่ ซอย ถนน', '26/34 หมู่ 14', 'จำเป็น'],
+  ['ตำบล/แขวง', 16, '', 'คลองสอง', 'จำเป็น'],
+  ['อำเภอ/เขต', 16, '', 'คลองหลวง', 'จำเป็น'],
+  ['จังหวัด', 16, 'จังหวัดของที่อยู่', 'ปทุมธานี', 'จำเป็น'],
+  ['รหัสไปรษณีย์', 12, '5 หลัก', '12120', ''],
+  ['วันเริ่มคุ้มครอง', 15, 'วัน/เดือน/ปี ใช้ พ.ศ. หรือ ค.ศ. ก็ได้', '01/01/2570', 'จำเป็น'],
+  ['วันสิ้นสุดคุ้มครอง', 15, 'ปกติ 1 ปีจากวันเริ่ม · เว้นว่างได้', '01/01/2571', ''],
+  ['ยี่ห้อ', 12, 'ตามเล่มทะเบียน', 'MG', 'จำเป็น'],
+  ['รุ่น', 14, 'ตามเล่มทะเบียน', 'EP', 'จำเป็น'],
+  ['ปีรถ', 9, 'ปีจดทะเบียน/ปีรุ่น (พ.ศ. หรือ ค.ศ.)', '2024', 'จำเป็น'],
+  ['ทะเบียนรถ', 14, 'อักษร + เลข เช่น ทอ 5396 · รถยังไม่มีป้ายให้พิมพ์ ป้ายแดง', 'ทอ 5396', 'จำเป็น'],
+  ['จังหวัดทะเบียน', 16, 'จังหวัดบนป้ายทะเบียน', 'กรุงเทพมหานคร', 'จำเป็น'],
+  ['ป้ายแดง', 10, 'เลือก ใช่ / ไม่ใช่', 'ไม่ใช่', ''],
+  ['เลขตัวถัง', 22, 'VIN 17 หลัก ตามเล่มทะเบียน', 'LSJE2403XRG018008', 'จำเป็น'],
+  ['CC / แรงม้า', 12, 'รถน้ำมัน/ก๊าซใส่ CC · รถไฟฟ้าใส่แรงม้า', '163 แรงม้า', ''],
+  ['เชื้อเพลิง', 12, 'เลือกจากรายการ (ใช้แยกรหัส E73 / 730)', 'ไฟฟ้า', 'จำเป็น'],
+];
+async function makeTemplate() {
+  const wb = new ExcelJS.Workbook(), thin = { style: 'thin', color: { argb: 'FFB7C2DD' } }, border = { top: thin, left: thin, bottom: thin, right: thin };
+  const ws = wb.addWorksheet('รายการรถ', { views: [{ state: 'frozen', ySplit: 1 }] });
+  ws.columns = TPL.map(t => ({ width: t[1] }));
+  const hr = ws.addRow(TPL.map(t => t[0])); hr.height = 30;
+  hr.eachCell((c, i) => {
+    const req = TPL[i - 1][4];
+    c.font = { name: 'Tahoma', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: req ? 'FF0B1F4B' : 'FF4A5D8F' } };
+    c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = border;
+    if (TPL[i - 1][2]) c.note = TPL[i - 1][2] + (req ? ' (จำเป็น)' : '');
+  });
+  const N = 300;
+  for (let r = 2; r <= N + 1; r++) {
+    const row = ws.getRow(r);
+    TPL.forEach((t, i) => {
+      const c = row.getCell(i + 1); c.border = border; c.font = { name: 'Tahoma', size: 10 };
+      if (i === 2 || i === 7 || i === 8 || i === 9) c.numFmt = '@';   // ID, zip, dates kept as typed (พ.ศ. ได้)
+      if (i === 15) c.dataValidation = { type: 'list', allowBlank: true, formulae: ['"ใช่,ไม่ใช่"'] };
+      if (i === 18) c.dataValidation = { type: 'list', allowBlank: true, formulae: ['"ไฟฟ้า,เบนซิน,ดีเซล,LPG,NGV,ไฮบริด"'] };
+    });
+  }
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: TPL.length } };
+  const g = wb.addWorksheet('วิธีกรอก');
+  g.columns = [{ width: 30 }, { width: 52 }, { width: 28 }, { width: 10 }];
+  g.addRow(['เทมเพลตส่งรายการรถประกันแท็กซี่ · TLG']).font = { name: 'Tahoma', size: 13, bold: true };
+  g.addRow(['กรอกในชีท "รายการรถ" 1 แถวต่อ 1 คัน · ห้ามเปลี่ยนชื่อหัวคอลัมน์ · หัวสีน้ำเงินเข้มคือช่องที่ต้องกรอก']).font = { name: 'Tahoma', size: 10 };
+  g.addRow([]);
+  const gh = g.addRow(['หัวคอลัมน์', 'กรอกอะไร', 'ตัวอย่าง', 'จำเป็น']);
+  gh.eachCell(c => { c.font = { name: 'Tahoma', size: 10, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1F4B' } }; c.border = border; });
+  TPL.forEach(t => { const r = g.addRow([t[0], t[2], t[3], t[4] ? '✓' : '']); r.eachCell({ includeEmpty: true }, c => { c.font = { name: 'Tahoma', size: 10 }; c.border = border; c.alignment = { vertical: 'top', wrapText: true }; }); });
+  return wb;
+}
+$('#tplBtn').addEventListener('click', async () => {
+  const m = $('#tplMsg'); m.textContent = 'กำลังสร้างเทมเพลต…';
+  try { const n = 'เทมเพลตส่งรายการรถ_TLG.xlsx'; if (await saveXlsx(await makeTemplate(), n, m)) m.textContent = 'บันทึกแล้ว: ' + n; }
+  catch (e) { m.textContent = e && e.code === 'declined' ? 'ยกเลิกการดาวน์โหลด' : 'สร้างไม่สำเร็จ: ' + (e.message || e.code || e); }
+});
+const stampOf = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+let confirmArmed = false;
+$('#dl').addEventListener('click', async () => {
+  const bad = S.rows.filter(o => rowLevel(o) === 'err').length;
+  if (bad && !confirmArmed) { confirmArmed = true; $('#dlMsg').textContent = `ยังมี ${bad} แถวที่ข้อมูลไม่ครบ (ช่องแดง) — กดดาวน์โหลดอีกครั้งถ้าต้องการไฟล์ทั้งที่ยังไม่ครบ`; return; }
+  confirmArmed = false; $('#dlMsg').textContent = 'กำลังสร้างไฟล์…';
+  try {
+    const matrix = C.toMatrix(S.rows), wb = new ExcelJS.Workbook(); sompoSheet(wb, 'ซมโปะ', matrix);
+    const name = `ซมโปะ_${stampOf(new Date())}_${S.rows.length}คัน.xlsx`;
+    if (!await saveXlsx(wb, name, $('#dlMsg'))) return;
+    $('#dlMsg').textContent = `บันทึกแล้ว: ${name} · กำลังเก็บเข้า master data…`;
+    $('#dlMsg').textContent = `บันทึกแล้ว: ${name} · ` + await storeBatch(name, matrix, S.rows.map(o => o._src));
+  } catch (e) { $('#dlMsg').textContent = e && e.code === 'declined' ? 'ยกเลิกการดาวน์โหลด — ยังไม่เก็บเข้า master data' : 'สร้างไฟล์ไม่สำเร็จ: ' + (e.message || e.code || e); }
+});
+
+// ---------- master data (every file sent to Sompo, kept on the server) ----------
+const M = { batches: [], user: null, me: null, canEdit: false, q: '', loaded: false, timer: null };
+const CHUNK = 150;
+const enc = v => v instanceof Date ? { d: v.toISOString().slice(0, 10) } : v;
+const dec = v => v && typeof v === 'object' && v.d ? new Date(v.d + 'T00:00:00Z') : v;
+async function storeBatch(file, matrix, srcs) {
+  if (!S.db) return 'ไม่ได้เก็บเข้า master data (เชื่อมเซิร์ฟเวอร์ไม่ได้ในมุมมองนี้)';
+  const at = new Date().toISOString(), batch = 'b' + Date.now().toString(36), parts = Math.ceil(matrix.length / CHUNK);
+  try {
+    for (let i = 0; i < parts; i++) {
+      const rows = matrix.slice(i * CHUNK, (i + 1) * CHUNK).map((v, j) => ({ v: v.map(enc), src: srcs[i * CHUNK + j] || '' }));
+      await S.db.collection('submissions').doc(`${batch}-${i}`).set({ batch, at, by: M.me || null, file, n: matrix.length, part: i, parts, rows });
+    }
+    return `เก็บเข้า master data แล้ว ${matrix.length} คัน`;
+  } catch (e) { return 'เก็บเข้า master data ไม่สำเร็จ: ' + (e.code === 'quota_exceeded' ? 'พื้นที่เต็ม' : e.code || e.message); }
+}
+(async () => {
+  const u = await window.claude?.use?.('user').catch?.(() => null) ?? null;
+  M.user = u; if (u) { M.me = await u.id(); M.canEdit = await u.canEdit(); }
+  for (let i = 0; i < 40 && !S.db; i++) await new Promise(r => setTimeout(r, 250));
+  if (!S.db) { $('#mState').textContent = 'เชื่อมเซิร์ฟเวอร์ไม่ได้ในมุมมองนี้ — master data ใช้ไม่ได้'; return; }
+  M.timer = setTimeout(() => { if (!M.loaded) $('#mState').textContent = 'ยังโหลด master data ไม่ได้ — ข้อมูลอาจไม่ครบ'; }, 10000);
+  S.db.collection('submissions').onSnapshot(snap => {
+    if (!snap.metadata.fromCache) { M.loaded = true; clearTimeout(M.timer); $('#mState').textContent = ''; }
+    const by = new Map();
+    for (const d of snap.docs) { const x = d.data(); if (!x || !x.batch) continue; const b = by.get(x.batch) || { batch: x.batch, at: x.at, by: x.by, file: x.file, n: x.n, parts: x.parts, docs: [], rows: [] }; b.docs.push({ id: d.id, part: x.part, rows: x.rows || [] }); by.set(x.batch, b); }
+    M.batches = [...by.values()].map(b => { b.docs.sort((a, c) => a.part - c.part); b.rows = b.docs.flatMap(d => d.rows.map(r => ({ v: r.v.map(dec), src: r.src }))); return b; }).sort((a, b) => b.at.localeCompare(a.at));
+    renderMaster(); rebuild();
+  }, e => { $('#mState').textContent = 'โหลด master data ไม่ได้: ' + (e.code || ''); });
+})();
+const VI = C.OUT_KEYS.indexOf('vin'), SI = C.OUT_KEYS.indexOf('start'), PPI = C.OUT_KEYS.indexOf('plateP'), PNI = C.OUT_KEYS.indexOf('plateN'), NI = C.OUT_KEYS.indexOf('name');
+const thDate = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }); };
+function historyByVin() {
+  const m = new Map();
+  for (const b of M.batches) for (const r of b.rows) { const v = String(r.v[VI] || '').toUpperCase(); if (!v) continue; (m.get(v) || m.set(v, []).get(v)).push({ at: b.at, file: b.file, start: r.v[SI] }); }
+  return m;
+}
+function flagHistory(rows) {
+  if (!M.batches.length) return;
+  const h = historyByVin();
+  for (const o of rows) {
+    const past = h.get(String(o.vin || '').toUpperCase()); if (!past) continue;
+    const same = past.find(p => p.start instanceof Date && o.start instanceof Date && p.start.getTime() === o.start.getTime());
+    const p = same || past[0];
+    const msg = `${same ? 'แจ้งซ้ำ — เลขถังนี้วันเริ่มคุ้มครองเดียวกัน' : 'เลขถังนี้เคยแจ้งแล้ว'} เมื่อ ${thDate(p.at)} (${p.file})`;
+    if (!o._flags.vin || o._flags.vin.lvl !== 'err') o._flags.vin = { lvl: same ? 'err' : 'info', msg };
+  }
+}
+async function renderMaster() {
+  tabCounts();
+  const nRows = M.batches.reduce((a, b) => a + b.rows.length, 0);
+  $('#mStats').textContent = M.batches.length ? `เก็บไว้ ${M.batches.length} ครั้ง · ${nRows} คัน` : 'ยังไม่มีรายการที่แจ้ง — ทุกครั้งที่กดดาวน์โหลดไฟล์ซมโปะ ระบบจะเก็บไว้ที่นี่';
+  $('#mDl').disabled = !nRows;
+  const ps = M.user ? await M.user.profiles([...new Set(M.batches.map(b => b.by).filter(Boolean))]) : {};
+  const who = id => (id && ps[id] && ps[id].name) || '';
+  const q = M.q.trim().toLowerCase().replace(/[\s\-]/g, '');
+  if (q) {
+    const hits = [];
+    for (const b of M.batches) for (const r of b.rows) { const hay = [r.v[VI], `${r.v[PPI]}${r.v[PNI]}`, r.v[NI]].join('|').toLowerCase().replace(/[\s\-]/g, ''); if (hay.includes(q)) hits.push({ b, r }); }
+    $('#mList').innerHTML = `<div class="muted" style="margin-bottom:6px">พบ ${hits.length} รายการ</div>` + (hits.length ? `<div class="scroll"><table><thead><tr><th>วันที่แจ้ง</th><th>ไฟล์</th><th>ผู้เอาประกัน</th><th>ทะเบียน</th><th>เลขถัง</th><th>เริ่มคุ้มครอง</th><th>MOTOR_CODE</th></tr></thead><tbody>${hits.slice(0, 300).map(({ b, r }) => `<tr><td>${esc(thDate(b.at))}</td><td>${esc(b.file)}</td><td>${esc(r.v[NI])}</td><td>${esc(r.v[PPI] + ' ' + r.v[PNI])}</td><td>${esc(r.v[VI])}</td><td>${esc(r.v[SI] instanceof Date ? C.fmtDate(r.v[SI]) : r.v[SI])}</td><td>${esc(r.v[C.OUT_KEYS.indexOf('motor')])}</td></tr>`).join('')}</tbody></table></div>` : '');
+    return;
+  }
+  $('#mList').innerHTML = M.batches.slice(0, 60).map((b, i) => `<div class="prow"><span><b>${esc(thDate(b.at))}</b> · ${esc(b.rows.length)} คัน${b.rows.length !== b.n ? ` <span class="tag w">ได้ไม่ครบ ${b.rows.length}/${b.n}</span>` : ''}<br><span class="muted">${esc(b.file)}${who(b.by) ? ' · ' + esc(who(b.by)) : ''}</span></span><span><button type="button" data-mb="${i}">ดาวน์โหลดชุดนี้</button>${M.canEdit ? ` <button type="button" data-md="${i}">ลบ</button>` : ''}</span></div>`).join('') + (M.batches.length > 60 ? `<div class="muted">แสดง 60 ครั้งล่าสุด — ใช้ช่องค้นหาเพื่อหารายการเก่า</div>` : '');
+}
+$('#mQ').addEventListener('input', e => { M.q = e.target.value; renderMaster(); });
+$('#mList').addEventListener('click', async e => {
+  const t = e.target;
+  if (t.dataset.mb) {
+    const b = M.batches[+t.dataset.mb], wb = new ExcelJS.Workbook(); sompoSheet(wb, 'ซมโปะ', b.rows.map(r => r.v));
+    try { if (await saveXlsx(wb, b.file.replace(/\.xlsx$/i, '') + '_สำเนา.xlsx', $('#mMsg'))) $('#mMsg').textContent = 'ดาวน์โหลดแล้ว'; } catch (err) { $('#mMsg').textContent = err.code === 'declined' ? 'ยกเลิก' : 'ไม่สำเร็จ: ' + (err.message || err.code); }
+  }
+  if (t.dataset.md) {
+    if (t.textContent !== 'ยืนยันลบ') { t.textContent = 'ยืนยันลบ'; return; }
+    const b = M.batches[+t.dataset.md];
+    try { for (const d of b.docs) await S.db.collection('submissions').doc(d.id).delete(); $('#mMsg').textContent = 'ลบแล้ว'; } catch (err) { $('#mMsg').textContent = 'ลบไม่สำเร็จ: ' + (err.code || err.message); }
+  }
+});
+$('#mDl').addEventListener('click', async () => {
+  $('#mMsg').textContent = 'กำลังสร้างไฟล์…';
+  try {
+    const ps = M.user ? await M.user.profiles([...new Set(M.batches.map(b => b.by).filter(Boolean))]) : {};
+    const matrix = [];
+    for (const b of [...M.batches].reverse()) b.rows.forEach(r => matrix.push([new Date(b.at), b.file, (b.by && ps[b.by] && ps[b.by].name) || ''].concat(r.v, [r.src])));
+    const wb = new ExcelJS.Workbook(); sompoSheet(wb, 'master', matrix, ['วันที่แจ้ง', 'ไฟล์ที่ส่ง', 'ผู้แจ้ง']);
+    const ok = await saveXlsx(wb, `master_ซมโปะ_${stampOf(new Date())}_${matrix.length}คัน.xlsx`, $('#mMsg'));
+    if (ok) $('#mMsg').textContent = `ดาวน์โหลดแล้ว ${matrix.length} คัน`;
+  } catch (e) { $('#mMsg').textContent = e.code === 'declined' ? 'ยกเลิก' : 'ไม่สำเร็จ: ' + (e.message || e.code); }
+});
+
+// ---------- insured profiles ----------
+const PF = ['name', 'id', 'addr', 'sub', 'dist', 'prov', 'zip'];
+function renderProfiles() {
+  const unmatched = [...new Map(S.rows.filter(o => !o._profile && o.name).map(o => [o.name, o])).values()];
+  $('#plist').innerHTML = (S.profiles.length ? S.profiles.map((p, i) => `<div class="prow"><span><b>${esc(p.name)}</b><br><span class="muted">${esc(p.id || 'ยังไม่มีเลขนิติบุคคล')}${p.id && !C.idChecksumOk(p.id) ? ' <span class="tag w">check digit ไม่ผ่าน</span>' : ''} · ${esc([p.sub, p.dist, p.prov, p.zip].filter(Boolean).join(' '))}</span></span><span><button type="button" data-pe="${i}">แก้</button> <button type="button" data-pd="${i}">ลบ</button></span></div>`).join('') : '<div class="muted">ยังไม่มีรายชื่อ</div>')
+    + unmatched.map((o, i) => `<div class="prow"><span><span class="tag w">ใหม่จากไฟล์</span> ${esc(o.name)}</span><button type="button" data-pn="${esc(o._src)}">เพิ่มเข้ารายการ</button></div>`).join('');
+}
+function fillForm(p) { PF.forEach(k => $('#p_' + k).value = p[k] ?? ''); $('#p_alias').value = (p.aliases || []).join(', '); }
+$('#plist').addEventListener('click', async e => {
+  const t = e.target;
+  if (t.dataset.pe) { const p = S.profiles[+t.dataset.pe]; S.editingProfile = p; fillForm(p); $('#p_name').focus(); }
+  if (t.dataset.pn) { const o = S.rows.find(r => r._src === t.dataset.pn); S.editingProfile = null; fillForm(Object.assign({}, o, { aliases: [o.name] })); $('#p_id').focus(); }
+  if (t.dataset.pd) {
+    const p = S.profiles[+t.dataset.pd];
+    if (t.textContent !== 'ยืนยันลบ') { t.textContent = 'ยืนยันลบ'; return; }
+    if (S.db && p._id) { try { await S.db.collection('profiles').doc(p._id).delete(); } catch (err) { $('#pMsg').textContent = 'ลบไม่สำเร็จ'; } }
+    else { S.profiles.splice(+t.dataset.pd, 1); LS.set('profiles', S.profiles); renderProfiles(); rebuild(); }
+  }
+});
+$('#plFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellNF: true });
+    let list = []; for (const n of wb.SheetNames) list = list.concat(C.readProfileList(C.sheetToAoa(XLSX, wb.Sheets[n])));
+    if (!list.length) { $('#plMsg').textContent = 'ไม่พบคอลัมน์ชื่อในไฟล์'; return; }
+    let added = 0, updated = 0;
+    for (const p of list) {
+      const old = S.profiles.find(x => C.norm(x.name) === C.norm(p.name) || (p.id && String(x.id).replace(/\D/g, '') === String(p.id).replace(/\D/g, '')));
+      const doc = Object.assign({}, p, { aliases: old ? [...new Set((old.aliases || []).concat(C.norm(old.name) !== C.norm(p.name) ? [old.name] : []))] : [] });
+      const id = old?._id || ('p' + Date.now().toString(36) + added);
+      if (S.db) await S.db.collection('profiles').doc(id).set(doc);
+      else { if (old) Object.assign(old, doc); else S.profiles.push(doc); }
+      old ? updated++ : added++;
+    }
+    if (!S.db) { LS.set('profiles', S.profiles); rebuild(); }
+    const bad = list.filter(p => p.id && !C.idChecksumOk(p.id)).length;
+    $('#plMsg').textContent = `เพิ่ม ${added} · อัปเดต ${updated}` + (bad ? ` · ${bad} รายเลขผู้เสียภาษีไม่ผ่าน check digit ควรเช็ก` : '');
+  } catch (err) { $('#plMsg').textContent = 'นำเข้าไม่สำเร็จ: ' + (err.code || err.message); }
+});
+$('#pClear').addEventListener('click', () => { S.editingProfile = null; fillForm({}); });
+$('#pSave').addEventListener('click', async () => {
+  const p = {}; PF.forEach(k => p[k] = $('#p_' + k).value.trim());
+  p.aliases = $('#p_alias').value.split(',').map(s => s.trim()).filter(Boolean);
+  if (!p.name) { $('#pMsg').textContent = 'ใส่ชื่อก่อน'; return; }
+  const id = S.editingProfile?._id || ('p' + Date.now().toString(36));
+  try {
+    if (S.db) await S.db.collection('profiles').doc(id).set(p);
+    else { const i = S.profiles.indexOf(S.editingProfile); if (i >= 0) S.profiles[i] = p; else S.profiles.push(p); LS.set('profiles', S.profiles); renderProfiles(); rebuild(); }
+    $('#pMsg').textContent = 'บันทึกแล้ว'; S.editingProfile = null; fillForm({});
+  } catch (err) { $('#pMsg').textContent = 'บันทึกไม่สำเร็จ: ' + (err.code || err.message); }
+});
+
+// ---------- settings ----------
+function fillCfg() {
+  const s = S.settings;
+  $('#c_cover').value = s.cover; $('#c_red').value = s.red;
+  ['ev', 'ice'].forEach(g => ['cc', 'sum', 'prem', 'cmi'].forEach(k => $(`#c_${g}_${k}`).value = s[g][k] ?? ''));
+  $('#c_evb').value = s.evBrands.join(', '); $('#c_evm').value = s.evModels.join(', ');
+}
+const numOr = v => v.trim() !== '' && !isNaN(v.replace(/,/g, '')) ? +v.replace(/,/g, '') : v.trim();
+$('#cSave').addEventListener('click', async () => {
+  const s = { cover: $('#c_cover').value.trim(), red: $('#c_red').value.trim(), evBrands: $('#c_evb').value.split(',').map(x => x.trim()).filter(Boolean), evModels: $('#c_evm').value.split(',').map(x => x.trim()).filter(Boolean) };
+  ['ev', 'ice'].forEach(g => { s[g] = {}; ['cc', 'sum', 'prem', 'cmi'].forEach(k => s[g][k] = numOr($(`#c_${g}_${k}`).value)); });
+  S.settings = s; LS.set('settings', s); rebuild();
+  try { if (S.db) await S.db.doc('config/settings').set(s); $('#cMsg').textContent = 'บันทึกแล้ว'; } catch (e) { $('#cMsg').textContent = 'บันทึกในเครื่องนี้แล้ว (ส่งเข้าทีมไม่สำเร็จ)'; }
+});
+
+fillCfg(); renderProfiles();
+
+// ---------- desktop app (Windows / Mac) ----------
+(async () => {
+  let d = null; try { d = await window.claude?.use?.('desktop'); } catch (e) {}
+  if (!d) return;
+  if (d.app && d.app.dock) {            // running inside the installed app: give it an icon
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+      g.fillStyle = '#0b1f4b'; g.beginPath(); g.roundRect(8, 8, 240, 240, 48); g.fill();
+      g.fillStyle = '#e0115f'; g.fillRect(56, 164, 144, 22);
+      g.fillStyle = '#fff'; g.font = 'bold 112px "IBM Plex Sans Thai", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ซม', 128, 106);
+      await d.app.dock.setIcon(c.toDataURL('image/png'));
+    } catch (e) {}
+    return;
+  }
+  const btn = document.getElementById('installBtn'); if (!btn || !d.install) return;
+  const offer = st => {
+    if (st === 'opened' || st === 'cancelled') return;
+    const open = st === 'installed' && d.install.open;
+    if (open || st === 'available') { btn.hidden = false; btn.textContent = open ? 'เปิดแอปบนเครื่อง' : 'ติดตั้งเป็นแอปบนเครื่องนี้'; btn.onclick = () => d.install[open ? 'open' : 'request']().then(offer, () => {}); }
+    else btn.hidden = true;
+  };
+  offer(await d.install.state().catch(() => 'unavailable'));
+})();
+
+// ---------- tabs ----------
+const TABS = ['convert', 'master', 'coops'];
+function showTab(t) {
+  if (!TABS.includes(t)) t = 'convert';
+  document.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('tabhide', el.dataset.tab !== t));
+  document.querySelectorAll('.tabs [data-go]').forEach(b => { const on = b.dataset.go === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  try { if (location.hash.slice(1) !== t) history.replaceState(null, '', '#' + t); } catch (e) {}
+}
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { showTab(b.dataset.go); scrollTo(0, 0); } });
+window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+document.addEventListener('click', e => { const a = e.target.closest('a[data-goto]'); if (a) { e.preventDefault(); showTab(a.dataset.goto); scrollTo(0, 0); } });
+showTab(location.hash.slice(1));
+function tabCounts() {
+  const nb = (typeof M !== 'undefined' && M.batches) ? M.batches.length : 0;
+  document.getElementById('tcMaster').textContent = nb ? nb + ' ครั้ง' : '';
+  const unmatched = new Set(S.rows.filter(o => !o._profile && o.name).map(o => o.name)).size;
+  const tc = document.getElementById('tcCoops'); tc.textContent = unmatched ? 'ใหม่ ' + unmatched : (S.profiles.length || ''); tc.classList.toggle('new', !!unmatched);
+  const ni = document.getElementById('newIns'); ni.hidden = !unmatched;
+  if (unmatched) { ni.textContent = ''; ni.append(`พบผู้เอาประกันที่ยังไม่อยู่ในรายชื่อ ${unmatched} ราย — `); const a = document.createElement('a'); a.href = '#coops'; a.dataset.goto = 'coops'; a.textContent = 'ไปเพิ่มที่แท็บสหกรณ์'; ni.append(a); }
+}
+
+}
+</script>
+</body>
+</html>

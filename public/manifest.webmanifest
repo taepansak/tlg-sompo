@@ -1,0 +1,16 @@
+{
+  "name": "TLG · ซมโปะ",
+  "short_name": "ซมโปะ",
+  "description": "แปลงไฟล์สหกรณ์เป็นไฟล์ซมโปะ และเคลียร์เบี้ย",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1f4b",
+  "theme_color": "#0b1f4b",
+  "lang": "th",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ],
+  "shortcuts": [ { "name": "เคลียร์เบี้ย", "url": "/clear/" } ]
+}

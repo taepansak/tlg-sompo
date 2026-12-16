@@ -1,0 +1,25 @@
+name = "tlg-sompo"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tlg-sompo"
+database_id = "a0482768-de31-4355-b346-e73703141a2c"
+migrations_dir = "migrations"
+
+[vars]
+# Cloudflare Access — ค่าจาก Zero Trust (ดู README ขั้นที่ 4)
+ACCESS_TEAM_DOMAIN = "ใส่-ชื่อทีม.cloudflareaccess.com"
+ACCESS_AUD = "ใส่-Application-Audience-(AUD)-Tag"
+# ล็อกชั้นที่ 2: รับเฉพาะอีเมลโดเมนนี้ (เว้นว่าง "" ถ้าต้องให้อีเมลภายนอกที่อนุญาตใน Access เข้าได้)
+ALLOWED_EMAIL_DOMAIN = "tlg.co.th"
+# จำนวนครั้งอ่านรูปสูงสุดต่อวันทั้งทีม (กันค่าใช้จ่ายบานถ้าลิงก์+PIN หลุด)
+DAILY_IMAGE_LIMIT = "600"
+MODEL_QUICK = "claude-haiku-5-5"
+MODEL_CAREFUL = "claude-sonnet-5-5"

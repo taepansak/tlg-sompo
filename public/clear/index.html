@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เคลียร์เบี้ย ซมโปะ</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png"><meta name="theme-color" content="#0b1f4b">
+<script src="/shim.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: finance back office — exact, auditable, nothing decorative
+   IDEA: a remittance ledger where each payment is a coloured envelope drawn down row by row
+   PICTURE: the payment envelopes as bars filling as they are used, and the ledger striped by envelope
+   COLOUR and TYPE: oxford blue band, white ledger, magenta for the download; IBM Plex Sans Thai, tabular figures
+   LAYOUT: band with drop slot + totals, then payments (order = order of use), then the ledger */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#070f26);--panel:light-dark(#fff,#0e1a3a);--ink:light-dark(#0f1a33,#e8ecf6);--mute:light-dark(#5a6680,#9aa6c2);--line:light-dark(#dfe4ef,#22305a);--band:#0b1f4b;--acc:#e0115f;--err:light-dark(#fde2e6,#4a1022);--errk:light-dark(#b0102f,#ff8aa3);--ok:light-dark(#0b7a4b,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--band);color:#fff}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.1;margin:0 0 6px;font-weight:700;text-wrap:balance}
+h2{font-size:22px;margin:0 0 4px}
+.sub{color:#c6d0ea;margin:0 0 22px;max-width:72ch}
+.drop{display:block;border:2px dashed #6f86c4;border-radius:14px;padding:26px 20px;text-align:center;background:rgba(255,255,255,.05);cursor:pointer}
+.drop.hov{background:rgba(255,255,255,.14);border-color:#fff}.drop b{font-size:20px;display:block}.drop span{color:#c6d0ea;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:18px}
+.stat{background:rgba(255,255,255,.08);border-radius:10px;padding:10px 14px}.stat i{font-style:normal;font-size:13px;color:#c6d0ea;display:block}
+.stat b{font-size:clamp(20px,2.6vw,28px);font-variant-numeric:tabular-nums;white-space:nowrap}.stat.bad b{color:#ff8aa3}.stat.good b{color:#7ee2b0}
+.stat.go{background:var(--acc);display:flex;align-items:center}
+tr.off td{opacity:.45}tr.off td:first-child{opacity:1}td.ck{width:44px;text-align:center}td.ck input{width:20px;height:20px;cursor:pointer}.stat.go button{background:#fff;color:var(--acc);border:0;font-weight:700;width:100%}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+input,select{font:inherit;font-size:16px;min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);width:100%}
+section.band{padding-top:28px;padding-bottom:8px}.muted{color:var(--mute);font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+.pay{display:grid;grid-template-columns:28px minmax(0,1.4fr) minmax(0,.8fr) minmax(0,1.3fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.pay:last-child{border-bottom:0}
+.sw{width:22px;height:22px;border-radius:6px}
+.meter{height:10px;border-radius:99px;background:var(--bg);overflow:hidden;margin-top:4px}.meter i{display:block;height:100%}
+.pinfo{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.pbtn{display:flex;gap:4px}.pbtn button{min-height:36px;min-width:36px;padding:2px 8px;font-size:14px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.note{font-size:14px;padding:10px 14px;border-radius:10px;background:var(--err);color:var(--errk);margin:10px 0}
+.scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;max-height:72vh}
+table{border-collapse:collapse;font-size:13px;white-space:nowrap;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:5px 9px;text-align:left}
+thead th{position:sticky;top:0;background:var(--band);color:#fff;font-weight:600;z-index:1}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.short td{background:var(--err);color:var(--errk)}
+td.src{border-left:6px solid transparent;font-weight:500}
+.chip{font-size:12px;padding:1px 8px;border-radius:99px;color:#fff;margin-left:6px}
+footer{padding:24px max(5vw,16px) 48px;color:var(--mute);font-size:13px}
+@media(max-width:700px){.pay{grid-template-columns:24px minmax(0,1fr) minmax(0,1fr)}.pay .pinfo{grid-column:2/-1}.pay .pbtn{grid-column:2/-1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <button type="button" id="installBtn" hidden style="float:right;background:transparent;color:#fff;border-color:#6f86c4">ติดตั้งเป็นแอป</button>
+  <h1>จัดเรียงเอกสารนำส่งค่าเบี้ย · เคลียร์เบี้ย</h1>
+  <p class="sub">อัปโหลดไฟล์ใบนำส่งเบี้ย (คอลัมน์ A–L และรายการ "ชำระโดย" ด้านล่าง) ระบบจะไล่ตัดค่าเบี้ยทีละรายการด้วยเงินตามลำดับ แล้วเติมคอลัมน์ M–S ให้แบบเดียวกับที่ทำมือ พร้อมดาวน์โหลดไฟล์เดิมที่เติมแล้ว</p>
+  <label class="drop" id="drop" tabindex="0"><input type="file" id="file" accept=".xlsx" hidden><b>ลากไฟล์เคลียร์เบี้ยมาวาง หรือคลิกเพื่อเลือก</b><span>.xlsx · ไฟล์ไม่ถูกส่งออกจากเครื่อง</span></label>
+  <div class="stats" id="stats" hidden>
+    <div class="stat"><i>รายการ</i><b id="sN">0</b></div>
+    <div class="stat"><i>ค่าเบี้ยที่ต้องชำระ</i><b id="sK">0</b></div>
+    <div class="stat"><i>เงินที่ชำระมา</i><b id="sP">0</b></div>
+    <div class="stat" id="sXBox"><i id="sXL">เงินเกิน</i><b id="sX">0</b></div>
+    <div class="stat" id="sDBox"><i>ไม่เคลียร์รอบนี้</i><b id="sD">0</b></div>
+    <div class="stat go"><button id="gen" type="button">สร้างใบเคลียร์เบี้ยใหม่ (Excel)</button></div>
+  </div>
+  <p class="sub" id="msg" style="margin:10px 0 0" aria-live="polite"></p>
+</div></header>
+
+<section class="band" id="secPay" hidden><div class="wrap">
+  <h2>ก้อนเงินที่ใช้เคลียร์</h2>
+  <p class="muted">ระบบใช้เงินจากบนลงล่าง ก้อนแรกตัดจนยอดคงเหลือไม่พอจ่ายรายการถัดไป แล้วจึงเติมก้อนถัดไป · เลื่อนลำดับ แก้ยอด หรือเพิ่มก้อนได้ ผลคำนวณจะเปลี่ยนทันที</p>
+  <div id="warn"></div>
+  <div class="card" id="pays"></div>
+  <div class="tools"><button type="button" id="addPay">+ เพิ่มก้อนเงิน</button><label class="muted" style="display:flex;gap:8px;align-items:center">ชีท <select id="sheetSel" style="width:auto"></select></label></div>
+</div></section>
+
+<section class="band" id="secRows" hidden><div class="wrap">
+  <h2>รายการที่ตัดแล้ว</h2>
+  <p class="muted">เอาติ๊กออกเพื่อไม่เคลียร์รถคันนั้นในรอบนี้ (ติ๊กเดียวเอาออกทั้งคัน ทั้งประกันและ พรบ.) ระบบคำนวณใหม่ทันที · สีแถบซ้าย = ก้อนเงินที่จ่ายรายการนั้น · แถวแดง = เงินไม่พอ</p>
+  <div class="tools"><button type="button" id="allIn">เคลียร์ทุกรายการ</button><input id="qRow" placeholder="ค้นหาทะเบียน / ชื่อ" style="max-width:280px"></div>
+  <div class="scroll"><table id="tbl"></table></div>
+</div></section>
+
+<section class="band" id="secDrop" hidden><div class="wrap">
+  <h2>รายการที่ไม่เคลียร์ในรอบนี้</h2>
+  <p class="muted">แยกเป็นอีกชีทชื่อ "ไม่เคลียร์รอบนี้" ในไฟล์ที่สร้างใหม่ · ติ๊กกลับเพื่อนำเข้ารอบนี้</p>
+  <div class="scroll"><table id="tblDrop"></table></div>
+</div></section>
+
+<footer><div class="wrap">ค่าเบี้ยประกัน (K) คำนวณใหม่จาก เบี้ยรวม − เบี้ยสุทธิ × com% + ภาษี เพื่อเทียบกับในไฟล์ · คอลัมน์ที่เติม: M ยอดยกมา, N เงินเข้าเพิ่ม, O ยอดใช้ได้, P ตัดค่าเบี้ย, Q คงเหลือ, R ชำระโดย, S ก้อนใหม่ที่เติม · มีชีท "สรุปการเคลียร์" เพิ่มให้ในไฟล์ · ใบเคลียร์ใหม่เรียงลำดับใหม่ 1..n เฉพาะรายการที่เคลียร์ และแยกชีท "ไม่เคลียร์รอบนี้"</div></footer>
+
+<script src="clear-core.js"></script>
+<script src="/vendor/exceljs.min.js"></script>
+<script>
+{
+const C = window.ClearCore, $ = s => document.querySelector(s);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = v => v == null ? '' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const HUES = ['#2f6fdb', '#0b8a5f', '#c2410c', '#7c3aed', '#be185d', '#0e7490', '#a16207', '#4d7c0f', '#b91c1c', '#4338ca', '#0f766e', '#9d174d'];
+const S = { buf: null, name: '', wb: null, sheet: null, P: null, pays: [], A: null, excl: new Set(), q: '' };
+
+const drop = $('#drop'), fileIn = $('#file');
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileIn.click(); } });
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('hov'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('hov'); }));
+drop.addEventListener('drop', e => e.dataTransfer.files[0] && load(e.dataTransfer.files[0]));
+fileIn.addEventListener('change', () => { fileIn.files[0] && load(fileIn.files[0]); fileIn.value = ''; });
+
+async function readWb(buf) { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf.slice(0)); return wb; }
+function parseWs(ws) { return C.parseSheet((r, c) => ws.getRow(r).getCell(c).value, ws.rowCount, ws.columnCount); }
+
+async function load(f) {
+  $('#msg').textContent = 'กำลังอ่านไฟล์…';
+  try {
+    S.buf = await f.arrayBuffer(); S.name = f.name.replace(/\.xlsx$/i, '');
+    S.wb = await readWb(S.buf);
+    const ok = S.wb.worksheets.filter(ws => { try { return parseWs(ws).items.length > 0; } catch (e) { return false; } });
+    if (!ok.length) throw new Error('ไม่พบตารางใบนำส่งเบี้ยในไฟล์นี้');
+    $('#sheetSel').innerHTML = ok.map(ws => `<option>${esc(ws.name)}</option>`).join('');
+    pickSheet(ok[0].name);
+    $('#msg').textContent = '';
+  } catch (e) { $('#msg').textContent = 'อ่านไฟล์ไม่ได้: ' + e.message; }
+}
+function pickSheet(name) {
+  S.sheet = name; S.P = parseWs(S.wb.getWorksheet(name)); S.excl = new Set();
+  S.pays = S.P.payments.map(p => ({ label: p.label, amount: p.amount }));
+  run();
+}
+$('#sheetSel').addEventListener('change', e => pickSheet(e.target.value));
+
+function run() {
+  S.payIdx = S.pays.map((p, i) => i).filter(i => S.pays[i].label.trim() && Number(S.pays[i].amount) > 0);
+  S.keep = S.P.items.filter(it => !S.excl.has(it.row)); S.drop = S.P.items.filter(it => S.excl.has(it.row));
+  S.A = C.allocate(S.keep, S.payIdx.map(i => S.pays[i]));
+  render();
+}
+
+function render() {
+  const A = S.A, P = S.P;
+  ['#stats', '#secPay', '#secRows'].forEach(s => $(s).hidden = false);
+  $('#sN').textContent = S.keep.length + (S.drop.length ? ' / ' + P.items.length : '');
+  const carsOf = list => new Set(list.map(carKey)).size;
+  $('#sD').textContent = S.drop.length ? `${carsOf(S.drop)} คัน · ${money(S.drop.reduce((a, it) => a + it.k, 0))}` : '0';
+  $('#secDrop').hidden = !S.drop.length; $('#sK').textContent = money(A.totalK); $('#sP').textContent = money(A.totalPay);
+  $('#sX').textContent = money(Math.abs(A.excess)); $('#sXL').textContent = A.excess >= 0 ? 'เงินเกิน (ยังไม่ใช้)' : 'เงินขาด';
+  $('#sXBox').className = 'stat ' + (A.excess < 0 ? 'bad' : 'good');
+  const kDiff = P.items.filter(it => it.kFile != null && Math.abs(it.kFile - it.k) > 0.005);
+  const warns = [];
+  if (!S.pays.length) warns.push('ไม่พบรายการ "ชำระโดย" ในไฟล์ — เพิ่มก้อนเงินด้านล่างเอง');
+  if (A.excess < 0) warns.push(`เงินไม่พอ ขาด ${money(-A.excess)} บาท · ${A.rows.filter(r => r.short).length} รายการท้ายตารางยังไม่ได้ชำระ`);
+  if (kDiff.length) warns.push(`ค่าเบี้ยประกันในไฟล์ไม่ตรงกับที่คำนวณ ${kDiff.length} รายการ (ลำดับ ${kDiff.slice(0, 8).map(i => i.seq).join(', ')}${kDiff.length > 8 ? '…' : ''}) — ระบบใช้ค่าที่คำนวณ ช่วยเช็กไฟล์`);
+  $('#warn').innerHTML = warns.map(w => `<div class="note">${esc(w)}</div>`).join('');
+  $('#gen').disabled = !S.keep.length || !A.payments.length;
+
+  $('#pays').innerHTML = S.pays.length ? S.pays.map((p, i) => {
+    const k = S.payIdx.indexOf(i), u = (k >= 0 && A.payments[k]) || { used: 0, left: p.amount, first: null };
+    const pct = p.amount > 0 ? Math.min(100, u.used / p.amount * 100) : 0;
+    return `<div class="pay" data-i="${i}"><span class="sw" style="background:${HUES[i % HUES.length]}"></span>
+      <input data-f="label" value="${esc(p.label)}" aria-label="ชื่อก้อนเงิน">
+      <input data-f="amount" value="${esc(money(p.amount))}" inputmode="decimal" aria-label="ยอดเงิน" style="text-align:right">
+      <div class="pinfo">${u.first == null ? 'ยังไม่ได้ใช้' : `ใช้ ${money(u.used)} · เหลือ ${money(u.left)} · ลำดับ ${u.first}${u.last !== u.first ? '–' + u.last : ''}`}<div class="meter"><i style="width:${pct}%;background:${HUES[i % HUES.length]}"></i></div></div>
+      <div class="pbtn"><button type="button" data-a="up" aria-label="เลื่อนขึ้น"${i ? '' : ' disabled'}>↑</button><button type="button" data-a="down" aria-label="เลื่อนลง"${i < S.pays.length - 1 ? '' : ' disabled'}>↓</button><button type="button" data-a="del" aria-label="ลบ">✕</button></div></div>`;
+  }).join('') : '<div class="muted">ยังไม่มีก้อนเงิน</div>';
+
+  const colorOf = k => HUES[Math.max(0, S.payIdx[k] ?? 0) % HUES.length];
+  const byRow = new Map(A.rows.map(r => [r.row, r])), q = S.q.trim().toLowerCase().replace(/\s/g, '');
+  const show = it => !q || (it.plate + it.name).toLowerCase().replace(/\s/g, '').includes(q);
+  $('#tbl').innerHTML = `<thead><tr><th>เคลียร์</th><th class="n">ลำดับ</th><th>ชื่อผู้เอาประกัน</th><th>ทะเบียน</th><th class="n">com</th><th class="n">เบี้ยรวม</th><th class="n">ค่าเบี้ย (K)</th><th class="n">M ยกมา</th><th class="n">N เติม</th><th class="n">O ใช้ได้</th><th class="n">Q คงเหลือ</th><th>R ชำระโดย</th><th>S ก้อนใหม่</th></tr></thead><tbody>` +
+    P.items.filter(show).map(it => { const r = byRow.get(it.row);
+      if (!r) return `<tr class="off"><td class="ck"><input type="checkbox" data-row="${it.row}" aria-label="เคลียร์ ${esc(it.plate)}"></td><td class="n">${esc(it.seq)}</td><td>${esc(it.name)}</td><td>${esc(it.plate)}</td><td class="n">${esc(it.com)}</td><td class="n">${money(it.gross)}</td><td class="n">${money(it.k)}</td><td colspan="6" class="muted">ไม่เคลียร์รอบนี้</td></tr>`;
+      return `<tr class="${r.short ? 'short' : ''}"><td class="ck"><input type="checkbox" checked data-row="${it.row}" aria-label="เคลียร์ ${esc(it.plate)}"></td><td class="n">${esc(r.seq)}</td><td>${esc(r.name)}</td><td>${esc(r.plate)}</td><td class="n">${esc(r.com)}</td><td class="n">${money(r.gross)}</td><td class="n">${money(r.k)}</td><td class="n">${r.add.length ? money(r.carry) : ''}</td><td class="n">${r.add.length ? money(r.addAmt.reduce((a, b) => a + b, 0)) : ''}</td><td class="n">${money(r.avail)}</td><td class="n">${money(r.left)}</td><td class="src" style="border-left-color:${colorOf(r.srcIdx)}">${esc(r.src)}</td><td>${r.srcNew ? `<span class="chip" style="background:${colorOf(r.newIdx)}">${esc(r.srcNew)}</span>` : ''}</td></tr>`; }).join('') + '</tbody>';
+  const dk = S.drop.reduce((a, it) => a + it.k, 0), dg = S.drop.reduce((a, it) => a + it.gross, 0);
+  $('#tblDrop').innerHTML = S.drop.length ? `<thead><tr><th>เอากลับ</th><th class="n">ลำดับเดิม</th><th>ชื่อผู้เอาประกัน</th><th>ทะเบียน</th><th class="n">com</th><th class="n">เบี้ยรวม</th><th class="n">ค่าเบี้ย (K)</th></tr></thead><tbody>` +
+    S.drop.map(it => `<tr><td class="ck"><input type="checkbox" data-row="${it.row}" aria-label="เคลียร์ ${esc(it.plate)}"></td><td class="n">${esc(it.seq)}</td><td>${esc(it.name)}</td><td>${esc(it.plate)}</td><td class="n">${esc(it.com)}</td><td class="n">${money(it.gross)}</td><td class="n">${money(it.k)}</td></tr>`).join('') +
+    `<tr><td></td><td></td><td></td><td><b>รวม ${carsOf(S.drop)} คัน</b></td><td></td><td class="n"><b>${money(dg)}</b></td><td class="n"><b>${money(dk)}</b></td></tr></tbody>` : '';
+}
+
+const carKey = it => (String(it.plate || '').replace(/\s/g, '') + '|' + String(it.name || '').replace(/\s/g, '')) || ('row' + it.row);
+function toggleCar(row, on) {
+  const it = S.P.items.find(x => x.row === row); if (!it) return; const k = carKey(it);
+  for (const x of S.P.items) if (carKey(x) === k) on ? S.excl.delete(x.row) : S.excl.add(x.row);
+  run();
+}
+['#tbl', '#tblDrop'].forEach(id => $(id).addEventListener('change', e => { const r = e.target.dataset.row; if (r) toggleCar(+r, e.target.checked); }));
+$('#allIn').addEventListener('click', () => { S.excl.clear(); run(); });
+$('#qRow').addEventListener('input', e => { S.q = e.target.value; render(); });
+
+$('#pays').addEventListener('change', e => {
+  const row = e.target.closest('.pay'); if (!row) return; const p = S.pays[+row.dataset.i];
+  if (e.target.dataset.f === 'label') p.label = e.target.value;
+  if (e.target.dataset.f === 'amount') p.amount = Number(String(e.target.value).replace(/,/g, '')) || 0;
+  run();
+});
+$('#pays').addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return; const i = +b.closest('.pay').dataset.i, a = b.dataset.a;
+  if (a === 'up' && i > 0) [S.pays[i - 1], S.pays[i]] = [S.pays[i], S.pays[i - 1]];
+  if (a === 'down' && i < S.pays.length - 1) [S.pays[i + 1], S.pays[i]] = [S.pays[i], S.pays[i + 1]];
+  if (a === 'del') S.pays.splice(i, 1);
+  run();
+});
+$('#addPay').addEventListener('click', () => { S.pays.push({ label: 'เงินโอน', amount: 0 }); run(); const ins = document.querySelectorAll('.pay input[data-f=label]'); ins[ins.length - 1]?.focus(); });
+
+$('#gen').addEventListener('click', async () => {
+  $('#msg').textContent = 'กำลังสร้างใบเคลียร์เบี้ยใหม่…';
+  try {
+    const wb = await readWb(S.buf), ws = wb.getWorksheet(S.sheet), P = parseWs(ws);
+    const keep = P.items.filter(it => !S.excl.has(it.row)), drop = P.items.filter(it => S.excl.has(it.row));
+    const { wb: out } = C.buildClearBook(ExcelJS, ws, P, keep, drop, S.pays.filter(p => p.label.trim() && Number(p.amount) > 0));
+    const buf = await out.xlsx.writeBuffer(), name = `${S.name}_เคลียร์ใหม่_${keep.length}รายการ.xlsx`;
+    const dls = await window.claude?.use?.('downloads');
+    if (!dls) { $('#msg').textContent = 'มุมมองนี้ดาวน์โหลดไม่ได้ — เปิดลิงก์หน้านี้ในเบราว์เซอร์แล้วลองใหม่'; return; }
+    await dls.save({ filename: name, data: new Blob([buf]) });
+    $('#msg').textContent = 'บันทึกแล้ว: ' + name + (drop.length ? ` · มีชีท "ไม่เคลียร์รอบนี้" ${drop.length} รายการ` : '');
+  } catch (e) { $('#msg').textContent = e && e.code === 'declined' ? 'ยกเลิกการดาวน์โหลด' : 'สร้างไฟล์ไม่สำเร็จ: ' + (e.message || e.code || e); }
+});
+
+// ---------- desktop app (Windows / Mac) ----------
+(async () => {
+  let d = null; try { d = await window.claude?.use?.('desktop'); } catch (e) {}
+  if (!d) return;
+  if (d.app && d.app.dock) {            // running inside the installed app: give it an icon
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+      g.fillStyle = '#0b1f4b'; g.beginPath(); g.roundRect(8, 8, 240, 240, 48); g.fill();
+      g.fillStyle = '#e0115f'; g.fillRect(56, 164, 144, 22);
+      g.fillStyle = '#fff'; g.font = 'bold 112px "IBM Plex Sans Thai", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('เบี้ย', 128, 106);
+      await d.app.dock.setIcon(c.toDataURL('image/png'));
+    } catch (e) {}
+    return;
+  }
+  const btn = document.getElementById('installBtn'); if (!btn || !d.install) return;
+  const offer = st => {
+    if (st === 'opened' || st === 'cancelled') return;
+    const open = st === 'installed' && d.install.open;
+    if (open || st === 'available') { btn.hidden = false; btn.textContent = open ? 'เปิดแอปบนเครื่อง' : 'ติดตั้งเป็นแอปบนเครื่องนี้'; btn.onclick = () => d.install[open ? 'open' : 'request']().then(offer, () => {}); }
+    else btn.hidden = true;
+  };
+  offer(await d.install.state().catch(() => 'unavailable'));
+})();
+
+}
+</script>
+</body>
+</html>
