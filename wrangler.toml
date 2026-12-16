@@ -10,7 +10,7 @@ run_worker_first = true
 [[d1_databases]]
 binding = "DB"
 database_name = "tlg-sompo"
-database_id = "a0482768-de31-4355-b346-e73703141a2c"
+database_id = "4f3b6f1c-9fd7-4fbb-b7e5-b5e94438eb2c"
 migrations_dir = "migrations"
 
 [vars]
